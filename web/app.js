@@ -36,11 +36,13 @@ function glance(g) {
   const count = (owner) => steps.filter((s) => s.owner === owner).length;
   const longest = [...g.tiers].sort((a, b) => waitDays(b) - waitDays(a))[0];
   const waits = waitDays(longest) > 0;
-  const first = waits ? longest : g.tiers[0];
+  const first = g.tiers[0];   // the easiest path is where most developers begin
   const youSteps = [...new Set(steps.filter((s) => s.owner === "you").map((s) => s.title))].slice(0, 4);
   return h("div", { class: "glance" },
-    h("div", {}, h("b", {}, waits ? "Start now: " : "Start with: "), first.next_action,
-      waits ? ` The longest wait is ${range(longest.wait)} on the provider (${longest.name}), so begin there and build while you wait.` : ""),
+    h("div", {}, h("b", {}, "Start with: "), first.next_action),
+    // a slow tier is often optional, so say when it matters instead of telling everyone to start there
+    waits && longest !== first ? h("div", {}, h("b", {}, `If you need ${longest.name}: `),
+      `start it early. It waits ${range(longest.wait)} on the provider, so build while you wait.`) : null,
     h("div", {}, h("b", {}, "Who does the work: "),
       `the agent can do ${count("agent")} of ${steps.length} steps. You do ${count("you")}, the provider ${count("provider")}.`,
       youSteps.length ? ` You must: ${youSteps.join("; ")}.` : ""));

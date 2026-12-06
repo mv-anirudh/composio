@@ -4,7 +4,7 @@ import pytest
 
 from app.config import GUIDES_DIR
 from app.store import slugify
-from app.validate import audit_evidence, check_guide
+from app.validate import audit_evidence, check_guide, find_quote
 
 GUIDE_FILES = sorted(p for p in GUIDES_DIR.glob("*.json") if p.name != "guide.schema.json")
 
@@ -46,6 +46,16 @@ def test_sourced_claim_needs_its_quote_on_a_page_that_was_read():
     assert status == {"a": "sourced", "b": "unverified", "c": "unverified", "d": "unverified"}
     assert guide["evidence"][0]["source"] == "https://docs.example.com/tokens"
     assert len(notes) == 3
+
+
+def test_quote_matches_across_link_and_code_breaks():
+    from app.crawl import _PageParser
+    parser = _PageParser()
+    parser.feed('<p>Send the code to Notion&#8217;s token endpoint: <a href="x">https://api.notion.com/v1/oauth/token</a>. '
+                'Then create a <a href="y">public integration</a>.</p>')
+    pages = [{"url": "https://docs.example.com/a", "text": "\n".join(parser.text)}]
+    assert find_quote("Send the code to Notion’s token endpoint: https://api.notion.com/v1/oauth/token.", pages)
+    assert find_quote("Then create a public integration.", pages)
 
 
 def test_agent_can_never_claim_tested():

@@ -57,7 +57,9 @@ Evidence rules:
 - Every fact references evidence ids, and every evidence entry has a claim, a status and a source.
 - Use status "sourced" only when the notes hold an official quote and URL for the claim. Put that URL in "source" and copy the quote exactly, word for word, into "quote". Never write a quote yourself. A sourced claim without an exact quote is downgraded.
 - app.developer_console is the provider's own console URL, and only if it is in the notes. Leave it out otherwise.
-- Otherwise use "unverified" and say why in "note", for example "NOT FOUND in official docs".
+- Gotchas and blockers are about setting up an OAuth app and handling its tokens. Leave out facts about the provider's other products (an MCP server, a different API).
+- When the notes say NOT FOUND, write "Not stated in the docs" in the guide. Never write "NOT FOUND".
+- Otherwise use "unverified" and say why in "note", for example "not stated in the official docs".
 - Never use "tested" or "corrected". No test was run.
 - Don't add facts that aren't in the notes, except estimates marked as estimates.
 

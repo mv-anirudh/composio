@@ -69,9 +69,14 @@ MIN_QUOTE = 12  # characters; shorter quotes match too easily to prove anything
 
 
 def normalize(text: str) -> str:
-    """Lower case, straight quotes, single spaces, so a quote survives formatting differences."""
+    """Lower case, straight quotes and no whitespace at all.
+
+    The crawler puts a line break around every link and code span, so a real sentence can
+    read "...token<newline>. Notion responds". Dropping whitespace on both sides lets a
+    quote match anyway.
+    """
     text = text.replace("’", "'").replace("‘", "'").replace("“", '"').replace("”", '"')
-    return " ".join(text.lower().split())
+    return "".join(text.lower().split())
 
 
 def find_quote(quote: str, pages: list[dict]) -> str | None:
