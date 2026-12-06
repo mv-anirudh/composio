@@ -17,8 +17,9 @@ from .agent import generate_guide
 from .config import ROOT
 from .store import list_guides, load_guide, save_guide, slugify
 
-DAILY_LIMIT = int(os.environ.get("DAILY_LIMIT", "20"))        # new guides per day, all visitors
-PER_VISITOR = int(os.environ.get("PER_VISITOR_PER_HOUR", "3"))
+# 0 means no limit. Set these on the host to protect a free API key.
+DAILY_LIMIT = int(os.environ.get("DAILY_LIMIT", "0"))         # new guides per day, all visitors
+PER_VISITOR = int(os.environ.get("PER_VISITOR_PER_HOUR", "0"))
 ACCESS_CODE = os.environ.get("ACCESS_CODE", "")               # empty means open
 
 app = FastAPI(title="OAuth setup guides")
@@ -58,12 +59,12 @@ def take_slot(ip: str) -> None:
     with lock:
         if today["day"] != day:
             today.update(day=day, count=0)
-        if today["count"] >= DAILY_LIMIT:
+        if DAILY_LIMIT and today["count"] >= DAILY_LIMIT:
             raise HTTPException(429, "Today's limit for new guides is used up. Try again tomorrow, or open an existing guide.")
         hits = recent[ip]
         while hits and now - hits[0] > 3600:
             hits.popleft()
-        if len(hits) >= PER_VISITOR:
+        if PER_VISITOR and len(hits) >= PER_VISITOR:
             raise HTTPException(429, f"You can generate {PER_VISITOR} guides an hour. Try again later.")
         hits.append(now)
         today["count"] += 1

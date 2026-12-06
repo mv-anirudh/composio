@@ -135,9 +135,11 @@ def test_visitor_limit_stops_after_three_guides():
     from fastapi import HTTPException
     from app import server
     server.recent.clear()
+    server.PER_VISITOR = 3
     for _ in range(server.PER_VISITOR):
         server.take_slot("203.0.113.9")
     with pytest.raises(HTTPException):
         server.take_slot("203.0.113.9")
     server.recent.clear()
+    server.PER_VISITOR = 0
     server.today["count"] = 0

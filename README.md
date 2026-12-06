@@ -44,7 +44,7 @@ Provider rules change. `python -m app.verify` fetches the cited pages again and 
 
 ## Limits on the live generator
 
-The model runs on a free API key, so the server protects it: a guide that already exists is returned without a model call, each visitor gets 3 new guides an hour, and the whole site gets 20 a day (`PER_VISITOR_PER_HOUR`, `DAILY_LIMIT`). Visitors are told apart by the `X-Forwarded-For` header, because behind a host's proxy every request looks like it comes from the proxy. Two people asking for the same app at once start one run. Set `ACCESS_CODE` to require a code. Docs URLs that point at a private network are refused.
+The model runs on a free API key, so the server protects it: a guide that already exists is returned without a model call, limits on new guides per visitor and per day are available but off by default (`PER_VISITOR_PER_HOUR`, `DAILY_LIMIT`; 0 means no limit). Visitors are told apart by the `X-Forwarded-For` header, because behind a host's proxy every request looks like it comes from the proxy. Two people asking for the same app at once start one run. Set `ACCESS_CODE` to require a code. Docs URLs that point at a private network are refused.
 
 ## Decisions
 
