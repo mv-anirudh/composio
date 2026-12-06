@@ -1,0 +1,55 @@
+# OAuth setup guides
+
+Before an agent can connect to a user's Slack or Gmail, the developer has to register an OAuth app with that provider, and sometimes get it approved. That takes two minutes for GitHub and weeks of review for Gmail. This project writes a guide for each provider that says how hard it is, how long it takes, what blocks you, and which steps an agent can do for you.
+
+Every claim in a guide is labelled **tested**, **sourced** (with a link) or **unverified**.
+
+## Run it
+
+Python 3.12.
+
+```
+python -m venv .venv
+.venv\Scripts\activate
+pip install -r requirements.txt
+copy .env.example .env        # add your GEMINI_API_KEY
+python -m app "Zoom"          # writes guides/generated/zoom.json
+python -m app "Zoom" https://developers.zoom.us/docs/   # optional: give it a docs page to start from
+```
+
+Web app: `uvicorn app.server:app --port 8000`, then open http://localhost:8000. It lists the guides, shows each one, and has a box that generates a guide for any app with live progress.
+
+Tests: `pip install pytest`, then `pytest`.
+
+## What's in the repo
+
+- `guides/` holds the guide format (`guide.schema.json`) and five guides I checked by hand: GitHub, Google, Slack, Microsoft, HubSpot.
+- `app/` is the generator for any other app, and `app/server.py` is the web server. The pages are plain HTML, CSS and JavaScript in `web/`.
+- `demo/oauth_demo.py` is a small OAuth client for GitHub and Google. I used it to test real provider behaviour.
+- `docs/findings.md` lists what those tests showed, including three things I had wrong.
+
+## How a guide is generated
+
+1. **Research.** The model suggests the provider's doc pages. Its memory is often out of date, so the agent also starts from each site's home page, then follows the most relevant links two hops deep (OAuth, scopes, review, tokens). It reads up to 10 pages. Gemini answers the same eleven questions from those pages only, with a quote and URL for each answer.
+2. **Write.** A second call turns the notes into JSON that follows the schema.
+3. **Check.** The JSON is validated. If it fails, the model gets the errors and one more try.
+4. **Audit.** A "sourced" claim stays sourced only if its URL is on a site the agent actually read. Otherwise it becomes "unverified". A generated guide can never say "tested".
+
+## Limits on the live generator
+
+The model runs on a free API key, so the server protects it: a guide that already exists is returned without a model call, each visitor gets 3 new guides an hour, and the whole site gets 20 a day (`PER_VISITOR_PER_HOUR`, `DAILY_LIMIT`). Set `ACCESS_CODE` to require a code. Docs URLs that point at a private network are refused.
+
+## Decisions
+
+- Difficulty is set per access level, not per app. Google sign-in is instant, Calendar needs review, and Gmail needs a yearly security assessment.
+- Four named tiers (instant, self-serve with checks, review required, gated) say who has to approve, which a score can't.
+- Effort and waiting are separate numbers, because a few days of work plus weeks of waiting is a different plan.
+- Every step has an owner: agent, you, or provider.
+
+## Limits
+
+- I tested only GitHub and Google by hand. The other three guides come from official docs and say so.
+- Effort hours for the slow tiers are my estimates, and the guides label them that way.
+- Generated guides use Gemini 3.5 Flash-Lite on the free tier, which has no web search. The agent crawls docs itself instead, so it can miss pages that need JavaScript to render. You can give it a starting docs URL.
+- It is a small model, so expect more "unverified" claims than in the hand-checked guides.
+- Provider rules change. Each guide shows when it was last verified.
