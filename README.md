@@ -26,18 +26,25 @@ Tests: `pip install pytest`, then `pytest`.
 - `guides/` holds the guide format (`guide.schema.json`) and five guides I checked by hand: GitHub, Google, Slack, Microsoft, HubSpot.
 - `app/` is the generator for any other app, and `app/server.py` is the web server. The pages are plain HTML, CSS and JavaScript in `web/`.
 - `demo/oauth_demo.py` is a small OAuth client for GitHub and Google. I used it to test real provider behaviour.
-- `docs/findings.md` lists what those tests showed, including three things I had wrong.
+- `docs/findings.md` lists what those tests showed, including two things I had wrong.
+- `app/verify.py` re-checks every guide against its sources and writes `docs/verification.md`.
 
 ## How a guide is generated
 
+This is a fixed workflow (read, write, check, audit), not a free-running agent. The model never chooses its own tools, which keeps it cheap and predictable on a free key.
+
 1. **Research.** The model suggests the provider's doc pages. Its memory is often out of date, so the agent also starts from each site's home page, then follows the most relevant links two hops deep (OAuth, scopes, review, tokens). It reads up to 10 pages. Gemini answers the same eleven questions from those pages only, with a quote and URL for each answer.
-2. **Write.** A second call turns the notes into JSON that follows the schema.
-3. **Check.** The JSON is validated. If it fails, the model gets the errors and one more try.
-4. **Audit.** A "sourced" claim stays sourced only if its URL is on a site the agent actually read. Otherwise it becomes "unverified". A generated guide can never say "tested".
+2. **Write.** A second call turns the notes into JSON that follows the schema. The prompt asks for one tier per access path (open, extra checks, marketplace or review, partner), and for an exact quote with every sourced claim.
+3. **Check.** The JSON is validated. If it fails, the model gets the errors and one more try. If it still fails, nothing is saved.
+4. **Audit.** A "sourced" claim stays sourced only if its exact quote is found, word for word, on a page the agent read. The link is then set to the page that holds the quote. Otherwise the claim becomes "unverified". A generated guide can never say "tested". A developer-console link that is not on the provider's own site is dropped.
+
+## Keeping guides current
+
+Provider rules change. `python -m app.verify` fetches the cited pages again and reports each claim as confirmed, link ok, changed or broken. A generated guide has a **Regenerate** button that re-runs the agent. In production I would run the check weekly and send changed guides to a person for review before they replace the old one.
 
 ## Limits on the live generator
 
-The model runs on a free API key, so the server protects it: a guide that already exists is returned without a model call, each visitor gets 3 new guides an hour, and the whole site gets 20 a day (`PER_VISITOR_PER_HOUR`, `DAILY_LIMIT`). Set `ACCESS_CODE` to require a code. Docs URLs that point at a private network are refused.
+The model runs on a free API key, so the server protects it: a guide that already exists is returned without a model call, each visitor gets 3 new guides an hour, and the whole site gets 20 a day (`PER_VISITOR_PER_HOUR`, `DAILY_LIMIT`). Visitors are told apart by the `X-Forwarded-For` header, because behind a host's proxy every request looks like it comes from the proxy. Two people asking for the same app at once start one run. Set `ACCESS_CODE` to require a code. Docs URLs that point at a private network are refused.
 
 ## Decisions
 
@@ -52,4 +59,7 @@ The model runs on a free API key, so the server protects it: a guide that alread
 - Effort hours for the slow tiers are my estimates, and the guides label them that way.
 - Generated guides use Gemini 3.5 Flash-Lite on the free tier, which has no web search. The agent crawls docs itself instead, so it can miss pages that need JavaScript to render. You can give it a starting docs URL.
 - It is a small model, so expect more "unverified" claims than in the hand-checked guides.
+- A generated guide is one pass over up to 10 pages. It can miss an access path. In an early Notion run it missed the Marketplace review, and a LinkedIn run linked to the wrong company's console. I changed the tier prompt, the example and the console check after those runs.
+- The quote check shows a guide matches its sources. It does not show the docs are right or the steps work. Only a real setup attempt does that.
+- Review times are rarely published, so wait figures are estimates and say so.
 - Provider rules change. Each guide shows when it was last verified.

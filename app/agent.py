@@ -9,7 +9,7 @@ from . import prompts
 from .config import GUIDES_DIR, MODEL
 from .crawl import crawl
 from .store import slugify
-from .validate import audit_evidence, check_guide, domain_of, response_schema
+from .validate import audit_evidence, check_console, check_guide, domain_of, response_schema
 
 
 def _progress(stage, message):
@@ -43,7 +43,8 @@ def home_pages(urls):
 def research(client, provider, seed_urls, emit):
     """Crawl the docs, then answer the fixed questions from the pages we fetched.
 
-    Returns the notes and the pages the answers are based on.
+    Returns the notes, a short list of the pages (url and site), and the full pages
+    (with text) so the quotes in the guide can be checked against them later.
     """
     emit("research", f"Fetching {len(seed_urls)} starting pages, then following relevant links")
     pages, failed = crawl(seed_urls)
@@ -65,7 +66,7 @@ def research(client, provider, seed_urls, emit):
         raise RuntimeError("Research came back empty. Check the API key and quota.")
 
     sources = [{"url": p["url"], "site": domain_of(p["url"])} for p in pages]
-    return response.text, sources
+    return response.text, sources, pages
 
 
 def write(client, provider, notes, sources, problems=None):
@@ -77,7 +78,9 @@ def write(client, provider, notes, sources, problems=None):
     if problems:
         prompt += "\n\nYour last JSON failed these checks. Fix all of them:\n- " + "\n- ".join(problems[:30])
 
-    example = (GUIDES_DIR / "github.json").read_text(encoding="utf-8")
+    # Slack has two tiers and a review program. GitHub has one tier, and a one-tier example
+    # makes the model write one tier for everything.
+    example = (GUIDES_DIR / "slack.json").read_text(encoding="utf-8")
     response = client.models.generate_content(
         model=MODEL,
         contents=prompt,
@@ -97,7 +100,7 @@ def generate_guide(provider, docs_url=None, emit=_progress):
 
     guesses = find_doc_urls(client, provider)
     urls = list(dict.fromkeys(([docs_url] if docs_url else []) + guesses + home_pages(guesses)))
-    notes, sources = research(client, provider, urls, emit)
+    notes, sources, pages = research(client, provider, urls, emit)
 
     emit("write", "Writing the guide")
     guide = write(client, provider, notes, sources)
@@ -107,9 +110,12 @@ def generate_guide(provider, docs_url=None, emit=_progress):
         emit("write", f"{len(problems)} problem(s) found, asking for a fix")
         guide = write(client, provider, notes, sources, problems)
         problems = check_guide(guide)
+    if problems:  # never keep a guide that is still broken: the server would cache it for everyone
+        raise RuntimeError("The guide did not pass the quality checks, so it was not saved. Try again, or add a docs URL.")
 
-    emit("check", "Comparing cited sources with the pages actually read")
-    downgraded = audit_evidence(guide, {s["site"] for s in sources})
+    emit("check", "Checking every quote against the pages the agent read")
+    downgraded = audit_evidence(guide, pages)
+    dropped = check_console(guide)
 
     guide["generated_by"] = "agent"
     guide["last_verified"] = dt.date.today().isoformat()
@@ -118,9 +124,9 @@ def generate_guide(provider, docs_url=None, emit=_progress):
         "model": MODEL,
         "sources_read": sources,
         "downgraded_claims": downgraded,
-        "open_problems": problems,
+        "dropped": dropped,
     }
 
     counts = Counter(e["status"] for e in guide["evidence"])
-    emit("done", f"Evidence {dict(counts)}; {len(downgraded)} downgraded; {len(problems)} open problem(s)")
+    emit("done", f"Evidence {dict(counts)}; {len(downgraded)} downgraded")
     return guide

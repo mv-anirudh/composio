@@ -136,6 +136,7 @@
           "claim": { "type": "string" },
           "status": { "enum": ["tested", "sourced", "unverified", "corrected"] },
           "source": { "type": "string", "description": "A URL, or a note such as 'hands-on test 2026-12-05'." },
+          "quote": { "type": "string", "description": "For generated guides: the exact sentence from the source page that supports the claim. It is checked against the page text." },
           "note": { "type": "string" }
         }
       }

@@ -33,7 +33,12 @@ Return a JSON array of strings."""
 WRITER_SYSTEM = """\
 You turn research notes into an OAuth setup guide, as JSON that follows the given schema.
 
-Tiers: split by scope class when different scopes face different approval paths. Easiest first.
+Tiers: one tier per access path, easiest first. Make a separate tier for each of these that the notes mention:
+- scopes or products that need no approval
+- scopes or products with extra checks (verification, admin consent, a paid plan)
+- a marketplace, listing or app review program
+- a partner program, security assessment or contract
+If the notes for question 5 name a marketplace or review program, a tier for it is required, even when the notes give no review time.
 
 Difficulty depends on who has to approve:
 - instant: nobody. Real users can connect within minutes.
@@ -41,16 +46,17 @@ Difficulty depends on who has to approve:
 - review_required: the provider reviews the app before public use.
 - gated: a third-party security assessment, a contract or a partnership.
 
-Effort is the developer's own hands-on work. Wait is calendar time spent waiting on the provider. Give ranges. The "basis" field says where the number comes from, and starts with "estimate" when you made it up.
+Effort is the developer's own hands-on work. Wait is calendar time spent waiting on the provider. Give ranges. The "basis" field says where the number comes from. It starts with "estimate" when no page gives the number, and then it must not name a source. If the docs publish no review time, write "estimate, no published review time" and keep the range wide.
 
-Step owners: "agent" when the step needs only text, code or reading; "you" when it needs identity, legal acceptance, money, account ownership or a recording; "provider" when it is only waiting.
+Step owners: "agent" when the step needs only text, code or reading; "you" when it needs identity, legal acceptance, money, account ownership or a recording, or when a person has to click Authorize, sign in or approve something; "provider" when it is only waiting. A test with real users is "you".
 
 next_action is the one thing to start now, usually the step with the longest wait.
 Blockers are written as symptom (exact error text if known), cause and fix. Gotchas are things that work today and break later.
 
 Evidence rules:
 - Every fact references evidence ids, and every evidence entry has a claim, a status and a source.
-- Use status "sourced" only when the notes hold an official quote and URL for the claim. Put that URL in "source".
+- Use status "sourced" only when the notes hold an official quote and URL for the claim. Put that URL in "source" and copy the quote exactly, word for word, into "quote". Never write a quote yourself. A sourced claim without an exact quote is downgraded.
+- app.developer_console is the provider's own console URL, and only if it is in the notes. Leave it out otherwise.
 - Otherwise use "unverified" and say why in "note", for example "NOT FOUND in official docs".
 - Never use "tested" or "corrected". No test was run.
 - Don't add facts that aren't in the notes, except estimates marked as estimates.

@@ -24,7 +24,18 @@ ACCESS_CODE = os.environ.get("ACCESS_CODE", "")               # empty means open
 app = FastAPI(title="OAuth setup guides")
 recent = defaultdict(deque)   # ip -> timestamps of generations
 today = {"day": "", "count": 0}
+running = set()               # slugs being generated right now
 lock = threading.Lock()
+
+
+def client_ip(request: Request) -> str:
+    """The visitor's address. Behind a host's proxy (Render, Railway) request.client is the
+    proxy itself, so every visitor would share one limit. The proxy puts the real address
+    first in X-Forwarded-For."""
+    forwarded = request.headers.get("x-forwarded-for", "")
+    if forwarded:
+        return forwarded.split(",")[0].strip()
+    return request.client.host if request.client else "unknown"
 
 
 def check_docs_url(url: str) -> None:
@@ -72,7 +83,7 @@ def guide(slug: str):
 
 
 @app.get("/api/generate")
-async def generate(request: Request, name: str, docs_url: str = "", code: str = ""):
+async def generate(request: Request, name: str, docs_url: str = "", code: str = "", refresh: bool = False):
     name, docs_url = name.strip(), docs_url.strip()
     if not 2 <= len(name) <= 80:
         raise HTTPException(400, "Enter an app name or website (2 to 80 characters)")
@@ -82,11 +93,22 @@ async def generate(request: Request, name: str, docs_url: str = "", code: str = 
         check_docs_url(docs_url)
 
     slug = slugify(name)
-    if load_guide(slug):   # already have one, no model call needed
+    existing = load_guide(slug)
+    # Hand-written guides are never regenerated. A generated one is only redone on request.
+    if existing and not (refresh and existing.get("generated_by") == "agent"):
         return StreamingResponse(iter([sse("done", {"slug": slug, "cached": True})]),
                                  media_type="text/event-stream")
 
-    take_slot(request.client.host if request.client else "unknown")
+    with lock:   # check and claim in one step, so two visitors can't both start the same guide
+        if slug in running:
+            raise HTTPException(409, "That guide is being generated right now. Try again in a minute.")
+        running.add(slug)
+    try:
+        take_slot(client_ip(request))
+    except HTTPException:
+        with lock:
+            running.discard(slug)
+        raise
     queue: asyncio.Queue = asyncio.Queue()
     loop = asyncio.get_running_loop()
 
@@ -100,6 +122,9 @@ async def generate(request: Request, name: str, docs_url: str = "", code: str = 
             loop.call_soon_threadsafe(queue.put_nowait, ("done", {"slug": path.stem, "cached": False}))
         except Exception as error:
             loop.call_soon_threadsafe(queue.put_nowait, ("failed", {"message": friendly(error)}))
+        finally:
+            with lock:
+                running.discard(slug)
 
     threading.Thread(target=work, daemon=True).start()
 
@@ -121,7 +146,7 @@ def friendly(error: Exception) -> str:
     text = str(error)
     if "429" in text or "RESOURCE_EXHAUSTED" in text:
         return "The model is rate limited right now. Try again in a minute."
-    if "Could not read any documentation" in text:
+    if "Could not read any documentation" in text or "quality checks" in text:
         return text
     return "Something went wrong while generating the guide. Try again, or add a docs URL."
 

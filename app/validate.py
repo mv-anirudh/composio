@@ -65,11 +65,29 @@ def domain_of(url: str) -> str:
     return host.removeprefix("www.")
 
 
-def audit_evidence(guide: dict, domains_read: set[str]) -> list[str]:
+MIN_QUOTE = 12  # characters; shorter quotes match too easily to prove anything
+
+
+def normalize(text: str) -> str:
+    """Lower case, straight quotes, single spaces, so a quote survives formatting differences."""
+    text = text.replace("’", "'").replace("‘", "'").replace("“", '"').replace("”", '"')
+    return " ".join(text.lower().split())
+
+
+def find_quote(quote: str, pages: list[dict]) -> str | None:
+    """URL of the first page whose text contains the quote, or None."""
+    wanted = normalize(quote or "")
+    if len(wanted) < MIN_QUOTE:
+        return None
+    return next((p["url"] for p in pages if wanted in normalize(p["text"])), None)
+
+
+def audit_evidence(guide: dict, pages: list[dict]) -> list[str]:
     """Downgrade claims the agent can't back up, and return a note for each change.
 
     The agent never runs tests, so "tested" is never allowed. A "sourced" claim
-    stands only if its URL is on a site the research step actually read.
+    stands only if its exact quote is on one of the pages the agent read. The
+    source link is then set to the page that really contains the quote.
     """
     notes = []
     for entry in guide.get("evidence", []):
@@ -78,10 +96,36 @@ def audit_evidence(guide: dict, domains_read: set[str]) -> list[str]:
             notes.append(f"{entry['id']}: the agent ran no test")
 
         elif entry.get("status") == "sourced":
-            urls = re.findall(r"https?://[^\s;,)\"']+", entry.get("source", ""))
-            read = any(domain_of(u) == d or domain_of(u).endswith("." + d)
-                       for u in urls for d in domains_read)
-            if not read:
+            found = find_quote(entry.get("quote", ""), pages)
+            if found:
+                entry["source"] = found
+            else:
                 entry["status"] = "unverified"
-                notes.append(f"{entry['id']}: cited page was not among the pages read")
+                entry["note"] = "The quote was not found on any page the agent read."
+                notes.append(f"{entry['id']}: quote not found on any page read")
     return notes
+
+
+def _site_label(url: str) -> str:
+    """'www.linkedin.com' -> 'linkedin'."""
+    parts = domain_of(url).split(":")[0].split(".")
+    return parts[-2] if len(parts) >= 2 else parts[0]
+
+
+def check_console(guide: dict) -> list[str]:
+    """Drop a developer-console link that is not on the provider's own site.
+
+    Docs are sometimes hosted elsewhere (LinkedIn's are on learn.microsoft.com), so a
+    link picked up from the docs site can point at the wrong company.
+    """
+    app = guide.get("app", {})
+    url = (app.get("developer_console") or "").strip()
+    if not url:
+        return []
+    name = re.sub(r"[^a-z0-9]", "", app.get("name", "").lower())
+    owners = {_site_label(app["website"])} if app.get("website") else set()
+    label = _site_label(url)
+    if url.startswith(("http://", "https://")) and (label in owners or (name and name.startswith(label))):
+        return []
+    del app["developer_console"]
+    return [f"developer console link removed: {url} is not on the provider's own site"]

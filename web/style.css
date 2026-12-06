@@ -93,6 +93,8 @@ ul.plain li { padding: .2rem 0; max-width: 44rem; }
 table { width: 100%; border-collapse: collapse; font-size: .9rem; }
 td, th { text-align: left; vertical-align: top; padding: .5rem .6rem .5rem 0; border-top: 1px solid var(--line); }
 th { font-weight: 600; color: var(--muted); font-size: .8rem; }
+.glance { background: var(--card); border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: 6px; padding: .8rem 1rem; margin: 1rem 0; max-width: 44rem; display: grid; gap: .4rem; }
+.quote { color: var(--muted); font-style: italic; margin-top: .2rem; }
 .note { background: #f4efe0; border: 1px solid var(--line); border-radius: 6px; padding: .75rem 1rem; margin: 1rem 0; font-size: .9rem; max-width: 44rem; }
 .copy { background: transparent; color: var(--accent); border: 1px solid var(--accent); font-weight: 500; padding: .3rem .8rem; }
 

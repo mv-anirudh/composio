@@ -32,7 +32,7 @@ class _PageParser(HTMLParser):
             self.text.append(data.strip())
 
 
-def fetch(url: str) -> dict | None:
+def fetch(url: str, max_chars: int = MAX_CHARS) -> dict | None:
     """Return {"url", "text", "links"} for an HTML page, or None if it can't be read."""
     request = urllib.request.Request(url, headers={"User-Agent": "oauth-guide-bot/0.1"})
     try:
@@ -50,7 +50,7 @@ def fetch(url: str) -> dict | None:
     if len(text) < 300:  # almost nothing rendered, probably a JavaScript-only page
         return None
     links = [urldefrag(urljoin(final_url, h))[0] for h in parser.links]
-    return {"url": final_url, "text": text[:MAX_CHARS], "links": links}
+    return {"url": final_url, "text": text[:max_chars], "links": links}
 
 
 def _base_domain(url: str) -> str:

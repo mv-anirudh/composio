@@ -1,5 +1,6 @@
 import json
 import re
+from collections import Counter
 from pathlib import Path
 
 from .config import GENERATED_DIR, GUIDES_DIR
@@ -50,5 +51,6 @@ def list_guides() -> list[dict]:
                 "difficulties": [t["difficulty"] for t in guide["tiers"]],
                 "last_verified": guide["last_verified"],
                 "curated": curated,
+                "counts": dict(Counter(e["status"] for e in guide["evidence"])),
             })
     return summaries

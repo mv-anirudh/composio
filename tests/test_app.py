@@ -30,16 +30,38 @@ def test_missing_evidence_is_caught():
     assert any("'s1'" in p for p in check_guide(guide))
 
 
-def test_sourced_claim_needs_a_page_that_was_read():
-    guide = load("slack")
-    assert audit_evidence(guide, {"docs.slack.dev"}) == []
-    assert len(audit_evidence(load("slack"), set())) > 0
+PAGES = [{"url": "https://docs.example.com/tokens", "text": "Access tokens last 60 days.\nRefresh tokens are valid for a year."}]
+
+
+def test_sourced_claim_needs_its_quote_on_a_page_that_was_read():
+    guide = {"evidence": [
+        # right quote, wrong link: stays sourced and the link is corrected
+        {"id": "a", "claim": "c", "status": "sourced", "source": "https://wrong.example.org", "quote": "access TOKENS last  60 days."},
+        {"id": "b", "claim": "c", "status": "sourced", "source": "https://docs.example.com/tokens", "quote": "Tokens never expire at all."},
+        {"id": "c", "claim": "c", "status": "sourced", "source": "https://docs.example.com/tokens"},
+        {"id": "d", "claim": "c", "status": "sourced", "source": "https://docs.example.com/tokens", "quote": "60 days"},
+    ]}
+    notes = audit_evidence(guide, PAGES)
+    status = {e["id"]: e["status"] for e in guide["evidence"]}
+    assert status == {"a": "sourced", "b": "unverified", "c": "unverified", "d": "unverified"}
+    assert guide["evidence"][0]["source"] == "https://docs.example.com/tokens"
+    assert len(notes) == 3
 
 
 def test_agent_can_never_claim_tested():
     guide = {"evidence": [{"id": "x", "claim": "c", "status": "tested", "source": "s"}]}
-    audit_evidence(guide, set())
+    audit_evidence(guide, [])
     assert guide["evidence"][0]["status"] == "unverified"
+
+
+def test_console_link_must_be_on_the_providers_own_site():
+    from app.validate import check_console
+    wrong = {"app": {"name": "LinkedIn", "website": "https://www.linkedin.com", "developer_console": "https://developer.microsoft.com/"}}
+    assert check_console(wrong) and "developer_console" not in wrong["app"]
+    right = {"app": {"name": "LinkedIn", "website": "https://www.linkedin.com", "developer_console": "https://www.linkedin.com/developers/"}}
+    assert check_console(right) == [] and right["app"]["developer_console"]
+    google = {"app": {"name": "Google (Workspace APIs)", "website": "https://google.com", "developer_console": "https://console.cloud.google.com/"}}
+    assert check_console(google) == []
 
 
 def test_slugify():
@@ -71,6 +93,31 @@ def test_private_docs_urls_are_refused():
     for url in ("http://127.0.0.1/", "http://localhost:8000/", "file:///etc/passwd", "ftp://example.com"):
         with pytest.raises(HTTPException):
             check_docs_url(url)
+
+
+def test_visitor_address_comes_from_the_proxy_header():
+    from starlette.requests import Request
+    from app.server import client_ip
+    scope = {"type": "http", "client": ("10.0.0.1", 1234),
+             "headers": [(b"x-forwarded-for", b"203.0.113.7, 10.0.0.1")]}
+    assert client_ip(Request(scope)) == "203.0.113.7"
+    assert client_ip(Request({"type": "http", "client": ("198.51.100.2", 1), "headers": []})) == "198.51.100.2"
+
+
+def test_same_guide_cannot_be_started_twice():
+    import pytest
+    from fastapi import HTTPException
+    from starlette.requests import Request
+    import asyncio
+    from app import server
+    server.running.add("lockedapp")
+    request = Request({"type": "http", "client": ("203.0.113.5", 1), "headers": []})
+    try:
+        with pytest.raises(HTTPException) as caught:
+            asyncio.run(server.generate(request, name="lockedapp"))
+        assert caught.value.status_code == 409
+    finally:
+        server.running.discard("lockedapp")
 
 
 def test_visitor_limit_stops_after_three_guides():
