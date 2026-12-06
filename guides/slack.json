@@ -1,0 +1,114 @@
+{
+  "app": {
+    "name": "Slack",
+    "slug": "slack",
+    "website": "https://slack.com",
+    "developer_console": "https://api.slack.com/apps",
+    "app_type": "Slack app with OAuth v2 and public distribution activated"
+  },
+  "last_verified": "2026-12-05",
+  "generated_by": "curated",
+  "summary": "Self-serve: activate public distribution and any workspace can install your app, with no review. The catches are an HTTPS redirect URL even during development, one token per workspace, and workspace admins who may need to approve installs. The Slack Marketplace is optional, needs 10 active workspaces and can take up to 10 weeks.",
+  "tiers": [
+    {
+      "id": "unlisted",
+      "name": "Installable by any workspace (unlisted)",
+      "scopes": ["chat:write", "channels:read"],
+      "difficulty": "self_serve_checks",
+      "effort": { "min": 1, "max": 3, "unit": "hours", "basis": "estimate: app setup plus an HTTPS tunnel for local development; not timed" },
+      "wait": { "min": 0, "max": 0, "unit": "days", "basis": "Slack docs describe no review for unlisted distribution (inferred from absence); a customer's admin approval can add delay on their side" },
+      "next_action": "Create the app at api.slack.com/apps, set an HTTPS redirect URL, then activate public distribution.",
+      "phases": {
+        "develop": [
+          { "title": "Create a Slack app and a free test workspace", "owner": "you", "url": "https://api.slack.com/apps" },
+          { "title": "Choose bot scopes (scope=) and user scopes (user_scope=) separately", "owner": "agent", "detail": "User tokens come back under authed_user in the token response.", "evidence": ["s1"] },
+          { "title": "Expose your local server over HTTPS (a tunnel) and register that URL as the redirect URL", "owner": "you", "detail": "Slack requires HTTPS redirect URLs.", "evidence": ["s2", "s3"] },
+          { "title": "Implement the v2 flow: slack.com/oauth/v2/authorize, then oauth.v2.access", "owner": "agent", "evidence": ["s1"] },
+          { "title": "Store tokens per workspace (team id), not per app", "owner": "agent", "evidence": ["s7"] }
+        ],
+        "launch": [
+          { "title": "Manage Distribution: complete the checklist, then Activate Public Distribution", "owner": "you", "detail": "All OAuth, interactivity and event URLs must support SSL. No review is needed for unlisted distribution.", "evidence": ["s4", "s13"] },
+          { "title": "Add the 'Add to Slack' button to your site", "owner": "agent", "evidence": ["s4"] },
+          { "title": "Tell customers their admin may need to approve the app", "owner": "agent", "evidence": ["s11"] }
+        ]
+      }
+    },
+    {
+      "id": "marketplace",
+      "name": "Listed in the Slack Marketplace",
+      "scopes": ["chat:write", "channels:read"],
+      "difficulty": "review_required",
+      "effort": { "min": 1, "max": 3, "unit": "days", "basis": "estimate: listing content, policies, security answers and fixes after review; not timed" },
+      "wait": { "min": 2, "max": 12, "unit": "weeks", "basis": "Slack docs: preliminary review up to 10 business days, then functional review up to 10 weeks" },
+      "next_action": "Reach 10 active workspaces through unlisted distribution, then submit.",
+      "phases": {
+        "develop": [
+          { "title": "Everything in the unlisted tier", "owner": "you" },
+          { "title": "Grow to 10+ workspaces active in the past 28 days", "owner": "you", "evidence": ["s5"] }
+        ],
+        "launch": [
+          { "title": "Draft the listing, scope justifications and review answers against the Marketplace guidelines", "owner": "agent", "evidence": ["s5", "s10"] },
+          { "title": "Submit for review", "owner": "you" },
+          { "title": "Preliminary review", "owner": "provider", "detail": "Up to 10 business days.", "evidence": ["s6"] },
+          { "title": "Functional review", "owner": "provider", "detail": "Up to 10 weeks for new submissions; updates to published apps about 6 weeks.", "evidence": ["s6"] }
+        ]
+      }
+    }
+  ],
+  "prerequisites": [
+    { "item": "A Slack workspace to develop in (a free one works)", "required_for": "all" },
+    { "item": "An HTTPS URL for OAuth redirects, including during local development", "required_for": "all", "evidence": ["s2", "s3"] },
+    { "item": "10 or more active workspaces", "required_for": "marketplace", "evidence": ["s5"] }
+  ],
+  "blockers": [
+    {
+      "symptom": "The redirect URL is rejected, or the flow fails, when using http://localhost",
+      "cause": "Slack requires HTTPS redirect URLs; the docs do not mention a localhost exception.",
+      "fix": "Use an HTTPS tunnel to your local server and register that URL.",
+      "evidence": ["s2", "s3"]
+    },
+    {
+      "symptom": "Users cannot install directly and are asked to request the app",
+      "cause": "The workspace requires admin approval for apps.",
+      "fix": "The user submits a request; their workspace admin approves it. Provide admins with a security and scope summary.",
+      "evidence": ["s11"]
+    },
+    {
+      "symptom": "Marketplace submission rejected for broad message history access",
+      "cause": "Slack is unlikely to approve broad access to message or file data, such as user-token *:history scopes, without a clear use case.",
+      "fix": "Request the narrowest scopes and explain the use case in the submission.",
+      "evidence": ["s10"]
+    }
+  ],
+  "gotchas": [
+    { "text": "Tokens never expire by default. Turning on token rotation makes them expire every 12 hours, and rotation cannot be turned off again.", "evidence": ["s8"] },
+    { "text": "With rotation, each refresh token is single-use: persist the new refresh_token from every response.", "evidence": ["s9"] },
+    { "text": "Each workspace that installs your app gets its own token, and rate limits apply per method per workspace.", "evidence": ["s7"] },
+    { "text": "Redirect URLs cannot contain an anchor (#).", "evidence": ["s2"] },
+    { "text": "Agents that read message history: reported 2025 limits on conversations.history and conversations.replies for commercially distributed non-Marketplace apps may apply. Check the Slack changelog before relying on history access.", "evidence": ["s12"] }
+  ],
+  "token_facts": {
+    "access_token_lifetime": "Never expires by default; 12 hours with token rotation",
+    "refresh_token": "Only with token rotation; single use",
+    "evidence": ["s8", "s9"]
+  },
+  "alternatives": [
+    "A single-workspace internal app needs no distribution step: install it to your own workspace and use its token.",
+    "A managed OAuth app from an integration platform skips setup, but users see the platform's app name in Slack."
+  ],
+  "evidence": [
+    { "id": "s1", "claim": "OAuth v2: authorize at slack.com/oauth/v2/authorize, exchange at oauth.v2.access; bot scopes in scope=, user scopes in user_scope=", "status": "sourced", "source": "https://docs.slack.dev/authentication/installing-with-oauth" },
+    { "id": "s2", "claim": "Redirect URLs must use HTTPS and cannot contain an anchor", "status": "sourced", "source": "https://docs.slack.dev/authentication/installing-with-oauth" },
+    { "id": "s3", "claim": "http://localhost is not accepted as a redirect URL", "status": "unverified", "source": "Slack docs say nothing about localhost; not tested" },
+    { "id": "s4", "claim": "Public distribution: Manage Distribution checklist, then Activate Public Distribution; SSL required for all app URLs; unlocks the Add to Slack button", "status": "sourced", "source": "https://docs.slack.dev/app-management/distribution" },
+    { "id": "s5", "claim": "Marketplace listing is optional and requires installation on 10+ workspaces active in the past 28 days", "status": "sourced", "source": "https://docs.slack.dev/slack-marketplace/slack-marketplace-app-guidelines-and-requirements" },
+    { "id": "s6", "claim": "Preliminary review up to 10 business days; functional review up to 10 weeks for new submissions; updates about 6 weeks", "status": "sourced", "source": "https://docs.slack.dev/slack-marketplace/slack-marketplace-review-guide" },
+    { "id": "s7", "claim": "Tokens are generated per workspace and user; rate limits are evaluated per method, per workspace", "status": "sourced", "source": "https://docs.slack.dev/app-management/distribution; https://docs.slack.dev/apis/web-api/rate-limits" },
+    { "id": "s8", "claim": "Tokens do not expire without rotation; with rotation they expire every 12 hours; rotation cannot be turned off", "status": "sourced", "source": "https://docs.slack.dev/authentication/using-token-rotation" },
+    { "id": "s9", "claim": "Refresh tokens are designed to be used once; persist the refresh_token from every response", "status": "sourced", "source": "https://docs.slack.dev/authentication/using-token-rotation" },
+    { "id": "s10", "claim": "Slack is unlikely to approve broad message or file data access (for example *:history user scopes) without a clear use case", "status": "sourced", "source": "https://docs.slack.dev/slack-marketplace/slack-marketplace-app-guidelines-and-requirements" },
+    { "id": "s11", "claim": "Workspaces can require admin approval so users request installs instead of installing directly", "status": "sourced", "source": "https://docs.slack.dev/admins/managing-app-approvals", "note": "Which plans allow this is not stated on the pages checked." },
+    { "id": "s12", "claim": "Since 2025, commercially distributed non-Marketplace apps face lower rate limits on conversations.history and conversations.replies", "status": "unverified", "source": "not found on the Slack docs pages checked; the changelog was not checked", "note": "High impact for AI agents that read message history; verify before launch." },
+    { "id": "s13", "claim": "No review is needed to distribute an app unlisted", "status": "sourced", "source": "https://docs.slack.dev/app-management/distribution", "note": "Inferred: the distribution steps include no review." }
+  ]
+}

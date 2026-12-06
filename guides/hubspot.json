@@ -1,0 +1,116 @@
+{
+  "app": {
+    "name": "HubSpot",
+    "slug": "hubspot",
+    "website": "https://hubspot.com",
+    "developer_console": "https://app.hubspot.com",
+    "app_type": "Developer platform project app with auth type 'oauth' (legacy public apps can no longer be created)"
+  },
+  "last_verified": "2026-12-05",
+  "generated_by": "curated",
+  "summary": "Self-serve, with no review to start, but the platform changed in 2026: legacy public apps can no longer be created, so older tutorials are out of date. Installs need a Super Admin (or Marketplace Access) on the customer's account, and unlisted apps show an 'unverified' warning. Marketplace listing is optional, needs 3 active installs and takes up to about 60 days.",
+  "tiers": [
+    {
+      "id": "unlisted",
+      "name": "Installable by other HubSpot accounts (unlisted)",
+      "scopes": ["crm.objects.contacts.read", "oauth"],
+      "difficulty": "self_serve_checks",
+      "effort": { "min": 1, "max": 3, "unit": "hours", "basis": "estimate: project setup with the developer platform and OAuth flow; not timed" },
+      "wait": { "min": 0, "max": 0, "unit": "days", "basis": "no review step for unlisted apps in the docs checked" },
+      "next_action": "Create a developer platform project app with OAuth auth, and a test account to install it into.",
+      "phases": {
+        "develop": [
+          { "title": "Use a standard HubSpot account (legacy developer accounts were migrated in March 2026)", "owner": "you", "evidence": ["h1"] },
+          { "title": "Create a test account (up to 10; they expire after 90 days without API calls)", "owner": "you", "evidence": ["h2"] },
+          { "title": "Create a project app with auth type oauth and configure scopes and redirect URLs in app-hsmeta.json", "owner": "agent", "detail": "http://localhost is allowed for testing; everything else must be https.", "evidence": ["h3", "h4"] },
+          { "title": "Implement the flow: app.hubspot.com/oauth/authorize, then the token endpoint", "owner": "agent", "detail": "Use optional_scope for scopes some accounts may lack; required scopes block the install if missing.", "evidence": ["h5", "h6"] },
+          { "title": "Refresh before the 30-minute access token expires", "owner": "agent", "evidence": ["h7"] }
+        ],
+        "launch": [
+          { "title": "Add the production https redirect URL", "owner": "you", "evidence": ["h4"] },
+          { "title": "Tell customers a Super Admin (or a user with Marketplace Access) must install", "owner": "agent", "evidence": ["h8"] },
+          { "title": "Prepare users for the 'unverified app' warning, where they must type 'I accept the risk'", "owner": "agent", "evidence": ["h9"] }
+        ]
+      }
+    },
+    {
+      "id": "marketplace",
+      "name": "Listed in the HubSpot App Marketplace",
+      "scopes": ["crm.objects.contacts.read", "oauth"],
+      "difficulty": "review_required",
+      "effort": { "min": 1, "max": 3, "unit": "days", "basis": "estimate: listing content, demo material and fixes after review; not timed" },
+      "wait": { "min": 2, "max": 9, "unit": "weeks", "basis": "HubSpot docs: initial review within 10 business days; the process should take no more than 60 days from first feedback" },
+      "next_action": "Get 3 active installs from unaffiliated accounts, then submit the listing.",
+      "phases": {
+        "develop": [
+          { "title": "Everything in the unlisted tier", "owner": "you" },
+          { "title": "Reach 3 active installs: unaffiliated production accounts with activity in the past 30 days", "owner": "you", "evidence": ["h10"] }
+        ],
+        "launch": [
+          { "title": "Draft the listing against the Marketplace requirements", "owner": "agent", "evidence": ["h10"] },
+          { "title": "Submit the listing (one app at a time)", "owner": "you", "evidence": ["h11"] },
+          { "title": "Ecosystem Quality team review", "owner": "provider", "detail": "Initial review within 10 business days.", "evidence": ["h11"] },
+          { "title": "Later, optional certification: 60 active installs and 6 months listed; renew every 2 years", "owner": "you", "evidence": ["h12"] }
+        ]
+      }
+    }
+  ],
+  "prerequisites": [
+    { "item": "A standard HubSpot account and at least one test account", "required_for": "all", "evidence": ["h1", "h2"] },
+    { "item": "A Super Admin (or Marketplace Access user) on each installing account", "required_for": "all", "evidence": ["h8"] },
+    { "item": "3 active installs from unaffiliated accounts", "required_for": "marketplace", "evidence": ["h10"] }
+  ],
+  "blockers": [
+    {
+      "symptom": "Tutorials tell you to create a 'public app' in a developer account, but the option is missing",
+      "cause": "Legacy public apps can no longer be created as of 23 June 2026.",
+      "fix": "Create a developer platform project app with OAuth authentication instead.",
+      "evidence": ["h13"]
+    },
+    {
+      "symptom": "A customer's user cannot install the app",
+      "cause": "Installing requires Super Admin or HubSpot Marketplace Access permission, and access to every required scope.",
+      "fix": "Ask a Super Admin to install it, or move scopes the account may lack into optional_scope.",
+      "evidence": ["h6", "h8"]
+    },
+    {
+      "symptom": "Requests return 429 during heavy syncs",
+      "cause": "Each installing account is limited to about 100-110 requests per 10 seconds for your app; the customer's API add-on does not raise it.",
+      "fix": "Batch requests and back off on 429; keep 429s under 5% of daily requests if you plan to list.",
+      "evidence": ["h14"]
+    }
+  ],
+  "gotchas": [
+    { "text": "Access tokens last 30 minutes, the shortest of the providers checked here. Refresh proactively.", "evidence": ["h7"] },
+    { "text": "A 401 is not a reliable sign the access token expired; track expiry yourself.", "evidence": ["h7"] },
+    { "text": "Older docs use /oauth/v1/token, while the new platform docs use /oauth/v3/token.", "evidence": ["h5"] },
+    { "text": "Whether refresh tokens expire was not confirmed in the docs checked.", "evidence": ["h15"] }
+  ],
+  "token_facts": {
+    "access_token_lifetime": "30 minutes",
+    "refresh_token": "Issued; expiry not confirmed",
+    "evidence": ["h7", "h15"]
+  },
+  "alternatives": [
+    "Private distribution to an allowlist of accounts configured in project settings, for a few known customers.",
+    "A static-token app for your own account only, with no OAuth flow.",
+    "A managed OAuth app from an integration platform."
+  ],
+  "evidence": [
+    { "id": "h1", "claim": "A standard HubSpot account is the base for development; legacy developer accounts were migrated on 9 March 2026", "status": "sourced", "source": "https://developers.hubspot.com/docs/getting-started/account-types.md" },
+    { "id": "h2", "claim": "Up to 10 test accounts; they expire after 90 days without API calls", "status": "sourced", "source": "https://developers.hubspot.com/docs/getting-started/account-types.md" },
+    { "id": "h3", "claim": "New platform apps are configured in app-hsmeta.json with distribution (marketplace or private) and auth type (oauth or static)", "status": "sourced", "source": "https://developers.hubspot.com/docs/apps/developer-platform/build-apps/app-configuration.md" },
+    { "id": "h4", "claim": "Redirect URLs must use https, except http://localhost for testing; IP addresses unsupported; up to 20 per app", "status": "sourced", "source": "https://developers.hubspot.com/docs/apps/developer-platform/build-apps/app-configuration.md; https://developers.hubspot.com/docs/api/working-with-oauth" },
+    { "id": "h5", "claim": "Authorize at app.hubspot.com/oauth/authorize; token at /oauth/v1/token (legacy docs) or /oauth/v3/token (new platform docs)", "status": "sourced", "source": "https://developers.hubspot.com/docs/apps/developer-platform/build-apps/authentication/oauth/working-with-oauth.md" },
+    { "id": "h6", "claim": "Scopes in scope= are required; optional_scope scopes are dropped if the account lacks access", "status": "sourced", "source": "https://developers.hubspot.com/docs/api/working-with-oauth" },
+    { "id": "h7", "claim": "Access tokens currently last 30 minutes (expires_in 1800); a 401 is not a valid indicator to fetch a new token", "status": "sourced", "source": "https://developers.hubspot.com/docs/api/oauth-quickstart-guide; https://developers.hubspot.com/docs/api/usage-details" },
+    { "id": "h8", "claim": "Installers must be a Super Admin or have HubSpot Marketplace Access permission", "status": "sourced", "source": "https://developers.hubspot.com/docs/api/working-with-oauth", "note": "The quickstart says Super Admin only; treat Super Admin as the safe assumption." },
+    { "id": "h9", "claim": "Unverified apps show a warning banner, and the installer must type 'I accept the risk'", "status": "sourced", "source": "https://developers.hubspot.com/docs/api/creating-an-app", "note": "From legacy-app docs; whether this applies unchanged on the new platform was not confirmed." },
+    { "id": "h10", "claim": "Listing needs at least 3 active, unique installs from unaffiliated production accounts with activity in the past 30 days", "status": "sourced", "source": "https://developers.hubspot.com/docs/api/app-marketplace-listing-requirements" },
+    { "id": "h11", "claim": "Initial listing review within 10 business days; process within 60 days of feedback; one app submitted at a time", "status": "sourced", "source": "https://developers.hubspot.com/docs/api/app-marketplace-listing-requirements" },
+    { "id": "h12", "claim": "Certification needs 60 active installs and 6 months listed, and lasts 2 years", "status": "sourced", "source": "https://developers.hubspot.com/docs/apps/developer-platform/list-apps/apply-for-certification/certification-requirements.md" },
+    { "id": "h13", "claim": "Legacy public apps can no longer be created as of 23 June 2026", "status": "sourced", "source": "https://developers.hubspot.com/docs/api/creating-an-app" },
+    { "id": "h14", "claim": "Marketplace-distributed OAuth apps: 110 requests per 10 seconds per installing account, not raised by the API add-on", "status": "sourced", "source": "https://developers.hubspot.com/docs/api/usage-details", "note": "The certification page says 100 per 10 seconds." },
+    { "id": "h15", "claim": "HubSpot refresh tokens do not expire", "status": "unverified", "source": "not found on the HubSpot pages checked" }
+  ]
+}

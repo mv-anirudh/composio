@@ -1,0 +1,560 @@
+{
+  "app": {
+    "name": "Google (Workspace APIs)",
+    "slug": "google",
+    "website": "https://google.com",
+    "developer_console": "https://console.cloud.google.com/auth/overview",
+    "app_type": "OAuth client ID of type 'Web application', with an External audience"
+  },
+  "last_verified": "2026-12-05",
+  "generated_by": "curated",
+  "summary": "Difficulty depends entirely on the data you need. Sign-in only is instant. Calendar-style sensitive scopes need Google verification (up to about 10 days) before the public can connect. Gmail-style restricted scopes also need a third-party security assessment, renewed every 12 months, taking several weeks. All three work for listed test users today, but in Testing mode with sensitive scopes, users must reconnect every 7 days.",
+  "tiers": [
+    {
+      "id": "sign-in",
+      "name": "Sign-in only (name, email, profile)",
+      "scopes": [
+        "openid",
+        "email",
+        "profile"
+      ],
+      "difficulty": "instant",
+      "effort": {
+        "min": 15,
+        "max": 30,
+        "unit": "minutes",
+        "basis": "hands-on test: about 15 minutes of console setup"
+      },
+      "wait": {
+        "min": 0,
+        "max": 3,
+        "unit": "days",
+        "basis": "verification not mandatory; optional brand verification to show your name and logo typically takes 2-3 business days (Google docs)"
+      },
+      "next_action": "Create a Google Cloud project, set up branding and an External audience, then create a Web application client.",
+      "phases": {
+        "develop": [
+          {
+            "title": "Create a Google Cloud project",
+            "owner": "you",
+            "url": "https://console.cloud.google.com/projectcreate",
+            "evidence": [
+              "g1"
+            ]
+          },
+          {
+            "title": "Google Auth Platform: app name, support email, audience External, contact email",
+            "owner": "you",
+            "evidence": [
+              "g1"
+            ]
+          },
+          {
+            "title": "Create a Web application client with redirect URI http://localhost:3000/callback/google",
+            "owner": "you",
+            "evidence": [
+              "g1"
+            ]
+          },
+          {
+            "title": "Implement Authorization Code + PKCE with access_type=offline",
+            "owner": "agent",
+            "evidence": [
+              "g3"
+            ]
+          },
+          {
+            "title": "Compare granted scopes against long-form names (email becomes .../userinfo.email)",
+            "owner": "agent",
+            "evidence": [
+              "g5"
+            ]
+          }
+        ],
+        "launch": [
+          {
+            "title": "Add your production https redirect URI to the client",
+            "owner": "you"
+          },
+          {
+            "title": "Set publishing status to In production",
+            "owner": "you",
+            "evidence": [
+              "g10",
+              "g25"
+            ]
+          },
+          {
+            "title": "Optional: brand verification so the consent screen shows your app name and logo",
+            "owner": "you",
+            "detail": "Needs a public homepage, a privacy policy on the same domain and domain verification in Google Search Console.",
+            "evidence": [
+              "g10",
+              "g11"
+            ]
+          },
+          {
+            "title": "Brand verification review",
+            "owner": "provider",
+            "detail": "Typically 2-3 business days.",
+            "evidence": [
+              "g11"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "sensitive",
+      "name": "Sensitive data, for example reading Google Calendar",
+      "scopes": [
+        "openid",
+        "email",
+        "profile",
+        "https://www.googleapis.com/auth/calendar.readonly"
+      ],
+      "difficulty": "review_required",
+      "effort": {
+        "min": 4,
+        "max": 8,
+        "unit": "hours",
+        "basis": "estimate from the documented requirements (homepage, privacy policy, domain verification, demo video, justifications); not timed"
+      },
+      "wait": {
+        "min": 2,
+        "max": 10,
+        "unit": "days",
+        "basis": "Google docs: up to 10 days; Google's help centre warns verification can take several months depending on data sensitivity"
+      },
+      "next_action": "Build against test users now, and start verification as soon as your homepage and privacy policy are live: it is the slow step.",
+      "phases": {
+        "develop": [
+          {
+            "title": "Everything in the sign-in tier",
+            "owner": "you"
+          },
+          {
+            "title": "Add every developer and pilot user under Audience → Test users",
+            "owner": "you",
+            "detail": "Anyone else gets Error 403: access_denied. Commonly cited cap: 100 test users (unverified).",
+            "evidence": [
+              "g6",
+              "g7",
+              "g23",
+              "g24"
+            ]
+          },
+          {
+            "title": "Handle reconnection: refresh tokens expire after 7 days in Testing mode",
+            "owner": "agent",
+            "evidence": [
+              "g8"
+            ]
+          }
+        ],
+        "launch": [
+          {
+            "title": "Publish a public homepage and a privacy policy on the same domain",
+            "owner": "you",
+            "detail": "An agent can draft the privacy policy text; you own its accuracy and publish it.",
+            "evidence": [
+              "g12"
+            ]
+          },
+          {
+            "title": "Verify domain ownership in Google Search Console",
+            "owner": "you",
+            "evidence": [
+              "g12"
+            ]
+          },
+          {
+            "title": "Draft a justification for each sensitive scope",
+            "owner": "agent",
+            "evidence": [
+              "g12"
+            ]
+          },
+          {
+            "title": "Script the demo video; record it and upload it to YouTube as Unlisted",
+            "owner": "you",
+            "detail": "An agent can write the script and shot list. The video must show a user starting and granting access to each scope.",
+            "evidence": [
+              "g12"
+            ]
+          },
+          {
+            "title": "Submit for verification",
+            "owner": "you"
+          },
+          {
+            "title": "Google reviews the app",
+            "owner": "provider",
+            "detail": "Up to about 10 days; answer reviewer emails promptly.",
+            "evidence": [
+              "g13"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "restricted",
+      "name": "Restricted data, for example reading Gmail",
+      "scopes": [
+        "openid",
+        "email",
+        "profile",
+        "https://www.googleapis.com/auth/gmail.readonly"
+      ],
+      "difficulty": "gated",
+      "effort": {
+        "min": 1,
+        "max": 3,
+        "unit": "weeks",
+        "basis": "estimate: sensitive-tier work plus security assessment preparation and remediation; not timed"
+      },
+      "wait": {
+        "min": 3,
+        "max": 8,
+        "unit": "weeks",
+        "basis": "Google docs: 'several weeks'; upper bound is an estimate"
+      },
+      "next_action": "First check whether a narrower, non-restricted scope covers your use case. If not, start verification and contact a CASA assessor early.",
+      "phases": {
+        "develop": [
+          {
+            "title": "Everything in the sensitive tier (test users, 7-day refresh handling)",
+            "owner": "you",
+            "evidence": [
+              "g9"
+            ]
+          },
+          {
+            "title": "Check whether a narrower scope would meet the product need",
+            "owner": "agent",
+            "detail": "Restricted scopes are the most expensive path; avoiding them can save weeks.",
+            "evidence": [
+              "g22"
+            ]
+          }
+        ],
+        "launch": [
+          {
+            "title": "Everything in the sensitive-tier launch phase",
+            "owner": "you",
+            "evidence": [
+              "g12"
+            ]
+          },
+          {
+            "title": "Complete a CASA security assessment with a Google-empanelled assessor",
+            "owner": "you",
+            "detail": "Required when your app can access the data from or through a server. Cost is set by the assessor and is not stated by Google.",
+            "evidence": [
+              "g14",
+              "g16"
+            ]
+          },
+          {
+            "title": "Prepare security documentation and fix findings",
+            "owner": "agent",
+            "detail": "An agent can help with questionnaires and code fixes; you sign off."
+          },
+          {
+            "title": "Google and the assessor review the app",
+            "owner": "provider",
+            "detail": "Several weeks.",
+            "evidence": [
+              "g15"
+            ]
+          },
+          {
+            "title": "Reassess at least every 12 months",
+            "owner": "you",
+            "evidence": [
+              "g14"
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "prerequisites": [
+    {
+      "item": "A Google account and a Google Cloud project (no billing needed for OAuth setup)",
+      "required_for": "all",
+      "evidence": [
+        "g1"
+      ]
+    },
+    {
+      "item": "A public homepage and a privacy policy on the same domain",
+      "required_for": "sensitive",
+      "evidence": [
+        "g12"
+      ]
+    },
+    {
+      "item": "A domain you can verify in Google Search Console",
+      "required_for": "sensitive",
+      "evidence": [
+        "g12"
+      ]
+    },
+    {
+      "item": "Budget and time for a CASA security assessment",
+      "required_for": "restricted",
+      "evidence": [
+        "g14",
+        "g16"
+      ]
+    }
+  ],
+  "blockers": [
+    {
+      "symptom": "\"<App> has not completed the Google verification process. The app is currently being tested, and can only be accessed by developer-approved testers.\" Error 403: access_denied",
+      "cause": "The signed-in Google account is not on the test-user list while the app requests a sensitive or restricted scope in Testing mode.",
+      "fix": "Add that exact account under Google Auth Platform → Audience → Test users, or sign in with an account already listed.",
+      "evidence": [
+        "g6",
+        "g7"
+      ]
+    },
+    {
+      "symptom": "Users must reconnect about a week after connecting",
+      "cause": "Refresh tokens expire after 7 days for External apps in Testing mode that request anything beyond name, email and profile.",
+      "fix": "Publish the app (In production), which for sensitive scopes means passing verification.",
+      "evidence": [
+        "g8",
+        "g9"
+      ]
+    },
+    {
+      "symptom": "Error 400: redirect_uri_mismatch",
+      "cause": "The redirect URI does not exactly match one registered on the client.",
+      "fix": "Add the exact URI, including scheme, host, port and path, under the client's Authorized redirect URIs.",
+      "evidence": [
+        "g17"
+      ]
+    },
+    {
+      "symptom": "Sign-ups stop after about 100 users, with the unverified app screen shown",
+      "cause": "Unverified apps in production are limited to 100 new users.",
+      "fix": "Complete verification for your sensitive or restricted scopes.",
+      "evidence": [
+        "g18"
+      ]
+    }
+  ],
+  "gotchas": [
+    {
+      "text": "Access tokens last 1 hour. An agent task longer than that must refresh mid-run.",
+      "evidence": [
+        "g2"
+      ]
+    },
+    {
+      "text": "Without access_type=offline you get no refresh token. Add prompt=consent to get one again on repeat logins.",
+      "evidence": [
+        "g3"
+      ]
+    },
+    {
+      "text": "Google echoes short scope names in long form (email becomes https://www.googleapis.com/auth/userinfo.email). Normalize before comparing.",
+      "evidence": [
+        "g5"
+      ]
+    },
+    {
+      "text": "With include_granted_scopes=true the token can carry scopes granted earlier that you did not request this time. Trust the returned scope list, not the request.",
+      "evidence": [
+        "g19"
+      ]
+    },
+    {
+      "text": "There is a limit of 100 refresh tokens per Google Account per OAuth client ID.",
+      "evidence": [
+        "g20"
+      ]
+    },
+    {
+      "text": "Verification is not required while you are in development or testing, for personal use by a few known users, or for an Internal app used only inside your Workspace organization.",
+      "evidence": [
+        "g21"
+      ]
+    }
+  ],
+  "token_facts": {
+    "access_token_lifetime": "1 hour",
+    "refresh_token": "Only with access_type=offline. Expires after 7 days in Testing mode with sensitive or restricted scopes; no stated expiry for sign-in-only scopes.",
+    "evidence": [
+      "g2",
+      "g3",
+      "g4",
+      "g8",
+      "g9"
+    ]
+  },
+  "alternatives": [
+    "Internal audience: if every user is in your own Google Workspace organization, verification is not needed.",
+    "A managed OAuth app from an integration platform that has already passed verification for the scopes you need. Users see the platform's name on the consent screen.",
+    "A narrower scope: choosing a sensitive instead of a restricted scope removes the security assessment."
+  ],
+  "evidence": [
+    {
+      "id": "g1",
+      "claim": "Console setup (project, branding, External audience, Web client) to first sign-in takes about 15 minutes",
+      "status": "tested",
+      "source": "hands-on test 2026-12-05"
+    },
+    {
+      "id": "g2",
+      "claim": "Access token expires after 1 hour (expires_in 3599)",
+      "status": "tested",
+      "source": "hands-on test 2026-12-05"
+    },
+    {
+      "id": "g3",
+      "claim": "A refresh token is returned with access_type=offline and prompt=consent",
+      "status": "tested",
+      "source": "hands-on test 2026-12-05",
+      "note": "Behaviour without these parameters was not tested."
+    },
+    {
+      "id": "g4",
+      "claim": "An id_token (OpenID Connect) is returned alongside the access token",
+      "status": "tested",
+      "source": "hands-on test 2026-12-05"
+    },
+    {
+      "id": "g5",
+      "claim": "Short scope names are returned in long form",
+      "status": "tested",
+      "source": "hands-on test 2026-12-05",
+      "note": "Found because it broke the demo's scope comparison."
+    },
+    {
+      "id": "g6",
+      "claim": "In Testing mode, a non-test user requesting calendar.readonly gets Error 403: access_denied with the 'has not completed the Google verification process' message",
+      "status": "tested",
+      "source": "hands-on test 2026-12-05"
+    },
+    {
+      "id": "g7",
+      "claim": "Adding the account as a test user resolves the 403",
+      "status": "tested",
+      "source": "hands-on test 2026-12-05"
+    },
+    {
+      "id": "g8",
+      "claim": "Testing mode with a sensitive scope: refresh_token_expires_in = 604799 (7 days)",
+      "status": "tested",
+      "source": "hands-on test 2026-12-05; https://developers.google.com/identity/protocols/oauth2"
+    },
+    {
+      "id": "g9",
+      "claim": "The 7-day expiry does not apply when only name, email and profile scopes are requested; tested for basic scopes (no expiry field) and for gmail.readonly (7 days)",
+      "status": "tested",
+      "source": "hands-on test 2026-12-05; https://developers.google.com/identity/protocols/oauth2"
+    },
+    {
+      "id": "g10",
+      "claim": "Apps using only non-sensitive scopes do not have to complete app verification",
+      "status": "sourced",
+      "source": "https://support.google.com/cloud/answer/13463073"
+    },
+    {
+      "id": "g11",
+      "claim": "Brand verification is needed to show an app name and logo, and typically takes 2-3 business days",
+      "status": "sourced",
+      "source": "https://support.google.com/cloud/answer/13463073; https://developers.google.com/identity/protocols/oauth2/production-readiness/restricted-scope-verification"
+    },
+    {
+      "id": "g12",
+      "claim": "Sensitive scope verification requires a public homepage, a privacy policy on the same domain, domain verification in Search Console, an unlisted YouTube demo video and a justification per scope",
+      "status": "sourced",
+      "source": "https://developers.google.com/identity/protocols/oauth2/production-readiness/sensitive-scope-verification"
+    },
+    {
+      "id": "g13",
+      "claim": "Sensitive scope verification can take up to 10 days; Google's help centre warns it can take several months depending on data sensitivity",
+      "status": "sourced",
+      "source": "https://developers.google.com/identity/protocols/oauth2/production-readiness/sensitive-scope-verification; https://support.google.com/cloud/answer/7454865"
+    },
+    {
+      "id": "g14",
+      "claim": "Restricted scopes need a security assessment by a Google-empanelled assessor (CASA) when data is accessed from or through a server, repeated at least every 12 months",
+      "status": "sourced",
+      "source": "https://developers.google.com/identity/protocols/oauth2/production-readiness/restricted-scope-verification"
+    },
+    {
+      "id": "g15",
+      "claim": "Restricted scope verification can take several weeks",
+      "status": "sourced",
+      "source": "https://developers.google.com/identity/protocols/oauth2/production-readiness/restricted-scope-verification"
+    },
+    {
+      "id": "g16",
+      "claim": "The security assessment costs money",
+      "status": "unverified",
+      "source": "not stated in the Google pages checked; set by the assessor"
+    },
+    {
+      "id": "g17",
+      "claim": "A redirect URI mismatch returns Error 400: redirect_uri_mismatch, and Google requires an exact match including port",
+      "status": "unverified",
+      "source": "not tested; GitHub's loopback port exemption showed that providers differ here"
+    },
+    {
+      "id": "g18",
+      "claim": "Unverified apps in production are limited to 100 new users",
+      "status": "sourced",
+      "source": "https://support.google.com/cloud/answer/7454865"
+    },
+    {
+      "id": "g19",
+      "claim": "include_granted_scopes=true returned calendar.readonly (granted earlier) on a request for gmail.readonly only",
+      "status": "tested",
+      "source": "hands-on test 2026-12-05"
+    },
+    {
+      "id": "g20",
+      "claim": "Limit of 100 refresh tokens per Google Account per OAuth client ID",
+      "status": "sourced",
+      "source": "https://developers.google.com/identity/protocols/oauth2"
+    },
+    {
+      "id": "g21",
+      "claim": "Verification exceptions: development or testing, personal use by a few known users, service-owned data only, Internal Workspace apps",
+      "status": "sourced",
+      "source": "https://developers.google.com/identity/protocols/oauth2/production-readiness/sensitive-scope-verification"
+    },
+    {
+      "id": "g22",
+      "claim": "gmail.readonly is a restricted scope",
+      "status": "sourced",
+      "source": "https://developers.google.com/workspace/gmail/api/auth/scopes"
+    },
+    {
+      "id": "g23",
+      "claim": "calendar.readonly is a sensitive scope",
+      "status": "sourced",
+      "source": "https://developers.google.com/identity/protocols/oauth2/production-readiness/sensitive-scope-verification",
+      "note": "Inferred from Google's example 'reading events stored in Google Calendar'; the Calendar scope page gives no explicit label."
+    },
+    {
+      "id": "g24",
+      "claim": "Testing mode allows at most 100 test users",
+      "status": "unverified",
+      "source": "not found in the Google pages checked",
+      "note": "A widely repeated figure that the checked pages did not confirm."
+    },
+    {
+      "id": "g25",
+      "claim": "Sign-in-only scopes are not restricted to the test-user list in Testing mode",
+      "status": "unverified",
+      "source": "open question from hands-on test: which account was used for the first sign-in"
+    }
+  ]
+}

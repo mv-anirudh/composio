@@ -1,0 +1,134 @@
+{
+  "app": {
+    "name": "Microsoft (Entra ID / Microsoft Graph)",
+    "slug": "microsoft",
+    "website": "https://microsoft.com",
+    "developer_console": "https://entra.microsoft.com",
+    "app_type": "App registration with supported account type 'Multiple Entra ID tenants' (add personal accounts if needed)"
+  },
+  "last_verified": "2026-12-05",
+  "generated_by": "curated",
+  "summary": "No provider review is needed to start, but other organizations decide whether your app gets in. Basic sign-in works across tenants. For anything beyond sign-in, users in other tenants often cannot consent to an unverified multi-tenant app, so plan for publisher verification (free, needs a Microsoft Cloud Partner Program account and a custom domain). Some permissions always need each customer's admin to consent.",
+  "tiers": [
+    {
+      "id": "sign-in",
+      "name": "Sign-in and basic profile",
+      "scopes": ["openid", "profile", "email", "offline_access", "User.Read"],
+      "difficulty": "instant",
+      "effort": { "min": 15, "max": 45, "unit": "minutes", "basis": "estimate from the registration quickstart; not timed" },
+      "wait": { "min": 0, "max": 0, "unit": "days", "basis": "no review step in the docs checked" },
+      "next_action": "Register a multi-tenant app in the Entra admin center and add a Web redirect URI.",
+      "phases": {
+        "develop": [
+          { "title": "Register an app in the Entra admin center, choosing 'Multiple Entra ID tenants'", "owner": "you", "detail": "The quickstart lists an Azure account with an active subscription and the Application Developer role as prerequisites.", "evidence": ["m1", "m2"] },
+          { "title": "Add a Web redirect URI: http://localhost is allowed; any other host must be https", "owner": "you", "evidence": ["m3"] },
+          { "title": "Create a client secret, or better a certificate credential", "owner": "you", "evidence": ["m10"] },
+          { "title": "Implement the flow against /common (or /organizations) /oauth2/v2.0/authorize and /token", "owner": "agent", "evidence": ["m1"] },
+          { "title": "Request offline_access explicitly and store the rotated refresh token after each use", "owner": "agent", "evidence": ["m5", "m6"] }
+        ],
+        "launch": [
+          { "title": "Add the production https redirect URI", "owner": "you", "evidence": ["m3"] },
+          { "title": "Put a reminder in place to rotate the client secret before it expires", "owner": "agent", "evidence": ["m11"] }
+        ]
+      }
+    },
+    {
+      "id": "user-data",
+      "name": "User data via delegated permissions, for example Mail.Read or Calendars.Read",
+      "scopes": ["openid", "offline_access", "Mail.Read", "Calendars.Read"],
+      "difficulty": "self_serve_checks",
+      "effort": { "min": 2, "max": 6, "unit": "hours", "basis": "estimate: partner account, domain verification and the verification request; not timed" },
+      "wait": { "min": 0, "max": 5, "unit": "days", "basis": "Docs: verification takes minutes once requirements are met; time to get a verified Cloud Partner Program account is not stated (upper bound is an estimate)" },
+      "next_action": "Start the Microsoft Cloud Partner Program enrollment now; it is the prerequisite most likely to take time.",
+      "phases": {
+        "develop": [
+          { "title": "Everything in the sign-in tier", "owner": "you" },
+          { "title": "Test with users in your own tenant; cross-tenant user consent may be blocked until you are verified", "owner": "you", "evidence": ["m8"] }
+        ],
+        "launch": [
+          { "title": "Enroll in the Microsoft AI Cloud Partner Program and complete its verification", "owner": "you", "evidence": ["m7"] },
+          { "title": "Verify a custom domain (not *.onmicrosoft.com) as the app's publisher domain", "owner": "you", "evidence": ["m7"] },
+          { "title": "Register the app with a work or school account, not a personal Microsoft account", "owner": "you", "evidence": ["m7"] },
+          { "title": "Mark the app as publisher verified using your Partner One ID (Application Administrator, with MFA)", "owner": "you", "evidence": ["m7"] },
+          { "title": "Verification processed; the blue verified badge appears on the consent prompt", "owner": "provider", "detail": "Minutes once requirements are met; badge propagation can take longer.", "evidence": ["m7"] },
+          { "title": "Write an admin-facing page explaining each permission, for tenants that disable user consent", "owner": "agent", "evidence": ["m9"] }
+        ]
+      }
+    },
+    {
+      "id": "admin-consent",
+      "name": "Organization-wide data, for example User.Read.All or application permissions",
+      "scopes": ["User.Read.All", "Group.Read.All"],
+      "difficulty": "self_serve_checks",
+      "effort": { "min": 2, "max": 6, "unit": "hours", "basis": "estimate: user-data tier work plus an admin consent flow; not timed" },
+      "wait": { "min": 0, "max": 4, "unit": "weeks", "basis": "estimate: depends on each customer's IT approval process, not on Microsoft" },
+      "next_action": "Build an admin-consent link into onboarding and give customer admins a clear permission summary.",
+      "phases": {
+        "develop": [
+          { "title": "Everything in the user-data tier", "owner": "you" },
+          { "title": "Grant admin consent in your own tenant to test", "owner": "you", "evidence": ["m9"] }
+        ],
+        "launch": [
+          { "title": "Add an admin-consent onboarding step for customer admins", "owner": "agent", "evidence": ["m9"] },
+          { "title": "Each customer's admin reviews and consents", "owner": "provider", "detail": "The approver is the customer's IT team, not Microsoft.", "evidence": ["m9"] },
+          { "title": "Optional: Microsoft 365 App Certification, a yearly independent audit", "owner": "you", "evidence": ["m12"] }
+        ]
+      }
+    }
+  ],
+  "prerequisites": [
+    { "item": "An Azure account with an active subscription and at least the Application Developer role", "required_for": "all", "evidence": ["m2"] },
+    { "item": "A Microsoft AI Cloud Partner Program account (Partner One ID)", "required_for": "user-data", "evidence": ["m7"] },
+    { "item": "A custom domain you can verify; work or school account owning the app", "required_for": "user-data", "evidence": ["m7"] }
+  ],
+  "blockers": [
+    {
+      "symptom": "Users in other organizations cannot consent to the app",
+      "cause": "Since November 2020, users can't consent to most new multi-tenant apps from unverified publishers that request more than basic sign-in and profile (when risk-based step-up consent is on).",
+      "fix": "Complete publisher verification, or ask the customer's admin to grant consent.",
+      "evidence": ["m8"]
+    },
+    {
+      "symptom": "Users are told they're not authorized to consent to your app's permissions",
+      "cause": "The permission needs admin consent (application permissions and many high-privilege delegated ones), or the tenant has disabled user consent.",
+      "fix": "Send the customer's admin an admin-consent link, or ask them to enable the admin consent workflow so users can request approval.",
+      "evidence": ["m9"]
+    },
+    {
+      "symptom": "Publisher verification is refused",
+      "cause": "The app was registered with a personal Microsoft account, the publisher domain is *.onmicrosoft.com, or the Partner One ID is a location ID.",
+      "fix": "Register the app in a work or school tenant, verify a custom domain and use the main Partner One ID.",
+      "evidence": ["m7"]
+    }
+  ],
+  "gotchas": [
+    { "text": "On localhost the redirect URI's port is ignored for matching, like GitHub. Microsoft recommends 127.0.0.1 over localhost and does not support [::1].", "evidence": ["m4"] },
+    { "text": "Access tokens last a random 60-90 minutes (75 on average). Don't hard-code a lifetime; read expires_in.", "evidence": ["m5"] },
+    { "text": "Refresh tokens replace themselves on every use. Docs disagree on whether web-app refresh tokens last 90 days or have no set lifetime, and on whether offline_access must be requested explicitly: request it anyway.", "evidence": ["m6"] },
+    { "text": "Up to 256 redirect URIs for work-or-school-only apps, but only 100 if personal accounts are allowed.", "evidence": ["m4"] },
+    { "text": "Client secrets expire; the maximum lifetime was not confirmed in the docs checked.", "evidence": ["m11"] }
+  ],
+  "token_facts": {
+    "access_token_lifetime": "60-90 minutes, randomized",
+    "refresh_token": "Rotates on every use; 90 days for most apps per one docs page, 24 hours for single-page apps",
+    "evidence": ["m5", "m6"]
+  },
+  "alternatives": [
+    "Single-tenant app: if every user is in your own organization, cross-tenant consent and verification do not apply.",
+    "A managed OAuth app from an integration platform that is already publisher verified."
+  ],
+  "evidence": [
+    { "id": "m1", "claim": "Endpoints are /{tenant}/oauth2/v2.0/authorize and /token, with tenant common, organizations, consumers or a tenant id; 'Multiple Entra ID tenants' is the SaaS account type", "status": "sourced", "source": "https://learn.microsoft.com/en-us/entra/identity-platform/v2-oauth2-auth-code-flow; https://learn.microsoft.com/en-us/entra/identity-platform/quickstart-register-app" },
+    { "id": "m2", "claim": "Registration prerequisites: an Azure account with an active subscription and at least Application Developer", "status": "sourced", "source": "https://learn.microsoft.com/en-us/entra/identity-platform/quickstart-register-app", "note": "Whether a free developer tenant avoids this was not confirmed." },
+    { "id": "m3", "claim": "Redirect URIs must use https, except localhost which may use http", "status": "sourced", "source": "https://learn.microsoft.com/en-us/entra/identity-platform/reply-url" },
+    { "id": "m4", "claim": "The port is ignored when matching localhost redirect URIs; 127.0.0.1 recommended; [::1] unsupported; limits of 256 or 100 redirect URIs", "status": "sourced", "source": "https://learn.microsoft.com/en-us/entra/identity-platform/reply-url" },
+    { "id": "m5", "claim": "Access tokens last a random 60-90 minutes (75 on average)", "status": "sourced", "source": "https://learn.microsoft.com/en-us/entra/identity-platform/access-tokens" },
+    { "id": "m6", "claim": "Refresh tokens: 24 hours for SPAs and 90 days otherwise; they replace themselves on every use", "status": "sourced", "source": "https://learn.microsoft.com/en-us/entra/identity-platform/refresh-tokens", "note": "Conflicts with the auth-code page ('don't have specified lifetimes') and with the scopes page on whether offline_access is implicit." },
+    { "id": "m7", "claim": "Publisher verification: Partner One ID from a verified Cloud Partner Program account, work or school registration, custom verified domain; free; minutes once requirements are met; adds a blue verified badge", "status": "sourced", "source": "https://learn.microsoft.com/en-us/entra/identity-platform/publisher-verification-overview; https://learn.microsoft.com/en-us/entra/identity-platform/mark-app-as-publisher-verified" },
+    { "id": "m8", "claim": "Users can't consent to most multi-tenant apps registered after 8 November 2020 from unverified publishers that request more than basic sign-in and profile, when risk-based step-up consent is enabled", "status": "sourced", "source": "https://learn.microsoft.com/en-us/entra/identity-platform/publisher-verification-overview" },
+    { "id": "m9", "claim": "Application permissions and many high-privilege delegated permissions need admin consent; admins can restrict user consent and enable an admin consent workflow", "status": "sourced", "source": "https://learn.microsoft.com/en-us/entra/identity-platform/permissions-consent-overview; https://learn.microsoft.com/en-us/entra/identity/enterprise-apps/configure-user-consent" },
+    { "id": "m10", "claim": "Microsoft recommends certificate credentials over client secrets", "status": "sourced", "source": "https://learn.microsoft.com/en-us/entra/identity-platform/v2-oauth2-auth-code-flow" },
+    { "id": "m11", "claim": "Client secrets have a maximum lifetime of 24 months", "status": "unverified", "source": "not found on the Microsoft pages checked" },
+    { "id": "m12", "claim": "Microsoft 365 App Certification is a yearly independent audit, recommended rather than required for Graph apps", "status": "sourced", "source": "https://learn.microsoft.com/en-us/microsoft-365-app-certification/overview", "note": "The page says certification may be required for apps to be enabled in some tenants." }
+  ]
+}

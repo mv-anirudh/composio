@@ -1,0 +1,144 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "OAuth setup guide",
+  "description": "One guide per provider. Difficulty lives on each access tier, because the same provider can be instant for sign-in and gated for sensitive data.",
+  "type": "object",
+  "required": ["app", "last_verified", "summary", "tiers", "evidence"],
+  "$defs": {
+    "evidence_ref": {
+      "description": "Ids of entries in the evidence list that support this item.",
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "owner": {
+      "description": "agent = an AI agent can do it; you = the developer must act (sign-in, legal, payment, video); provider = waiting on the provider.",
+      "enum": ["agent", "you", "provider"]
+    },
+    "range": {
+      "type": "object",
+      "required": ["min", "max", "unit"],
+      "properties": {
+        "min": { "type": "number" },
+        "max": { "type": "number" },
+        "unit": { "enum": ["minutes", "hours", "days", "weeks", "months"] },
+        "basis": { "type": "string", "description": "What the estimate rests on, for example 'hands-on test' or 'provider docs'." }
+      }
+    },
+    "step": {
+      "type": "object",
+      "required": ["title", "owner"],
+      "properties": {
+        "title": { "type": "string" },
+        "owner": { "$ref": "#/$defs/owner" },
+        "detail": { "type": "string" },
+        "url": { "type": "string" },
+        "evidence": { "$ref": "#/$defs/evidence_ref" }
+      }
+    }
+  },
+  "properties": {
+    "app": {
+      "type": "object",
+      "required": ["name", "website"],
+      "properties": {
+        "name": { "type": "string" },
+        "slug": { "type": "string" },
+        "website": { "type": "string" },
+        "developer_console": { "type": "string" },
+        "app_type": { "type": "string", "description": "Which kind of app to register, for example 'OAuth App' vs 'GitHub App'." }
+      }
+    },
+    "last_verified": { "type": "string", "format": "date" },
+    "generated_by": { "enum": ["curated", "agent"], "description": "curated = library guide checked by hand; agent = live generated." },
+    "summary": { "type": "string", "description": "Two or three sentences a developer can read in five seconds." },
+    "tiers": {
+      "description": "Access levels, easiest first. Each carries its own verdict.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "name", "scopes", "difficulty", "effort", "wait", "next_action", "phases"],
+        "properties": {
+          "id": { "type": "string" },
+          "name": { "type": "string" },
+          "scopes": { "type": "array", "items": { "type": "string" } },
+          "difficulty": {
+            "enum": ["instant", "self_serve_checks", "review_required", "gated"],
+            "description": "instant: real users within minutes. self_serve_checks: no review, but extra verification, admin consent or a paid plan. review_required: provider approval before public use. gated: security assessment, partnership or sales contract."
+          },
+          "effort": { "$ref": "#/$defs/range", "description": "Developer hands-on work." },
+          "wait": { "$ref": "#/$defs/range", "description": "Calendar time waiting on the provider." },
+          "next_action": { "type": "string" },
+          "phases": {
+            "type": "object",
+            "required": ["develop", "launch"],
+            "properties": {
+              "develop": { "type": "array", "items": { "$ref": "#/$defs/step" }, "description": "Working for yourself today." },
+              "launch": { "type": "array", "items": { "$ref": "#/$defs/step" }, "description": "What changes for real users." }
+            }
+          }
+        }
+      }
+    },
+    "prerequisites": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["item"],
+        "properties": {
+          "item": { "type": "string" },
+          "required_for": { "type": "string", "description": "A tier id, or 'all'." },
+          "evidence": { "$ref": "#/$defs/evidence_ref" }
+        }
+      }
+    },
+    "blockers": {
+      "description": "Symptom (exact error text) -> cause -> fix.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["symptom", "cause", "fix"],
+        "properties": {
+          "symptom": { "type": "string" },
+          "cause": { "type": "string" },
+          "fix": { "type": "string" },
+          "evidence": { "$ref": "#/$defs/evidence_ref" }
+        }
+      }
+    },
+    "gotchas": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["text"],
+        "properties": {
+          "text": { "type": "string" },
+          "evidence": { "$ref": "#/$defs/evidence_ref" }
+        }
+      }
+    },
+    "token_facts": {
+      "type": "object",
+      "properties": {
+        "access_token_lifetime": { "type": "string" },
+        "refresh_token": { "type": "string" },
+        "evidence": { "$ref": "#/$defs/evidence_ref" }
+      }
+    },
+    "alternatives": { "type": "array", "items": { "type": "string" } },
+    "evidence": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "claim", "status"],
+        "properties": {
+          "id": { "type": "string" },
+          "claim": { "type": "string" },
+          "status": { "enum": ["tested", "sourced", "unverified", "corrected"] },
+          "source": { "type": "string", "description": "A URL, or a note such as 'hands-on test 2026-12-05'." },
+          "note": { "type": "string" }
+        }
+      }
+    }
+  }
+}

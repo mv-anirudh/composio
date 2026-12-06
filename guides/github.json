@@ -1,0 +1,69 @@
+{
+  "app": {
+    "name": "GitHub",
+    "slug": "github",
+    "website": "https://github.com",
+    "developer_console": "https://github.com/settings/developers",
+    "app_type": "OAuth App (a GitHub App is the alternative, with fine-grained permissions)"
+  },
+  "last_verified": "2026-12-05",
+  "generated_by": "curated",
+  "summary": "Instant: register an OAuth App and real users can connect within minutes, with no review. Plan for token refresh: user tokens expire after 8 hours, and expiring tokens become mandatory for new apps from 5 January 2027.",
+  "tiers": [
+    {
+      "id": "user-read",
+      "name": "Read user profile and repositories",
+      "scopes": ["read:user", "repo (only if private repos are needed)"],
+      "difficulty": "instant",
+      "effort": { "min": 5, "max": 15, "unit": "minutes", "basis": "hands-on test: about 2 minutes to first login" },
+      "wait": { "min": 0, "max": 0, "unit": "minutes", "basis": "no review step found in docs or test" },
+      "next_action": "Register an OAuth App at github.com/settings/developers with your callback URL.",
+      "phases": {
+        "develop": [
+          { "title": "Register an OAuth App with callback http://localhost:3000/callback", "owner": "you", "url": "https://github.com/settings/applications/new", "evidence": ["e1"] },
+          { "title": "Generate a client secret and store it outside source control", "owner": "you", "detail": "GitHub shows the secret once." },
+          { "title": "Implement Authorization Code + PKCE and the token exchange", "owner": "agent", "evidence": ["e1"] },
+          { "title": "Implement refresh: tokens expire after 8 hours", "owner": "agent", "evidence": ["e2", "e3"] }
+        ],
+        "launch": [
+          { "title": "Register a separate production OAuth App with your https callback", "owner": "you", "detail": "An OAuth App has one callback URL, so separate dev and prod apps are common.", "evidence": ["e6"] },
+          { "title": "Run an end-to-end connection test against production", "owner": "agent" }
+        ]
+      }
+    }
+  ],
+  "prerequisites": [
+    { "item": "A GitHub account (an organization account if the app should be owned by the org)", "required_for": "all" },
+    { "item": "A callback URL you control", "required_for": "all", "evidence": ["e6"] }
+  ],
+  "blockers": [
+    {
+      "symptom": "GitHub error page: the redirect_uri is not associated with this application",
+      "cause": "The redirect_uri host, port or path does not match the registered callback URL (ports on loopback addresses are exempt).",
+      "fix": "Make the redirect_uri equal to the callback URL, or a subdirectory of it.",
+      "evidence": ["e5", "e6"]
+    }
+  ],
+  "gotchas": [
+    { "text": "Using a refresh token invalidates the old access token and the old refresh token. Store the new pair atomically.", "evidence": ["e4"] },
+    { "text": "On localhost the port does not need to match the registered callback, so a port bug you never see locally can break production.", "evidence": ["e5"] },
+    { "text": "From 1 February 2027 GitHub.com rejects redirect URLs containing a fragment (#).", "evidence": ["e7"] }
+  ],
+  "token_facts": {
+    "access_token_lifetime": "8 hours",
+    "refresh_token": "Issued; expires after about 6 months without use",
+    "evidence": ["e2", "e3"]
+  },
+  "alternatives": [
+    "A managed OAuth app from an integration platform skips registration, but users see the platform's name on the consent screen."
+  ],
+  "evidence": [
+    { "id": "e1", "claim": "Registration to first successful login takes about 2 minutes with no review", "status": "tested", "source": "hands-on test 2026-12-05" },
+    { "id": "e2", "claim": "Access token expires after 8 hours (expires_in 28800)", "status": "tested", "source": "hands-on test 2026-12-05; https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps" },
+    { "id": "e3", "claim": "A refresh token is issued and lasts about 182 days (refresh_token_expires_in 15724800)", "status": "tested", "source": "hands-on test 2026-12-05", "note": "Corrected an earlier belief that GitHub issues no refresh token." },
+    { "id": "e4", "claim": "Using a refresh token invalidates the old access and refresh tokens", "status": "sourced", "source": "https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps" },
+    { "id": "e5", "claim": "On loopback, the redirect_uri port need not match the callback port; confirmed for localhost though the docs only show 127.0.0.1", "status": "tested", "source": "hands-on test 2026-12-05 (registered :3000, used :3001)", "note": "Corrected an earlier belief that a port mismatch fails." },
+    { "id": "e6", "claim": "For non-loopback URLs, host and port must match and the path must be the callback or a subdirectory", "status": "sourced", "source": "https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps" },
+    { "id": "e7", "claim": "New apps support only expiring user tokens from 2027-01-05; fragment redirect URLs rejected from 2027-02-01", "status": "sourced", "source": "https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps" }
+  ]
+}
