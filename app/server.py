@@ -25,7 +25,7 @@ ACCESS_CODE = os.environ.get("ACCESS_CODE", "")               # empty means open
 app = FastAPI(title="OAuth setup guides")
 recent = defaultdict(deque)   # ip -> timestamps of generations
 today = {"day": "", "count": 0}
-running = set()               # slugs being generated right now
+jobs = {}                     # slug -> events of a guide being generated right now
 lock = threading.Lock()
 
 
@@ -101,42 +101,53 @@ async def generate(request: Request, name: str, docs_url: str = "", code: str = 
                                  media_type="text/event-stream")
 
     with lock:   # check and claim in one step, so two visitors can't both start the same guide
-        if slug in running:
-            raise HTTPException(409, "That guide is being generated right now. Try again in a minute.")
-        running.add(slug)
-    try:
-        take_slot(client_ip(request))
-    except HTTPException:
-        with lock:
-            running.discard(slug)
-        raise
-    queue: asyncio.Queue = asyncio.Queue()
-    loop = asyncio.get_running_loop()
-
-    def emit(stage, message):
-        loop.call_soon_threadsafe(queue.put_nowait, ("progress", {"stage": stage, "message": message}))
-
-    def work():
+        job = jobs.get(slug)
+        starting = job is None
+        if starting:
+            job = jobs[slug] = {"events": [], "finished": False}
+    if starting:
         try:
-            result = generate_guide(name, docs_url or None, emit=emit)
-            path = save_guide(result)
-            loop.call_soon_threadsafe(queue.put_nowait, ("done", {"slug": path.stem, "cached": False}))
-        except Exception as error:
-            loop.call_soon_threadsafe(queue.put_nowait, ("failed", {"message": friendly(error)}))
-        finally:
+            take_slot(client_ip(request))
+        except HTTPException:
             with lock:
-                running.discard(slug)
+                jobs.pop(slug, None)
+            raise
+        threading.Thread(target=run_job, args=(slug, name, docs_url, job), daemon=True).start()
 
-    threading.Thread(target=work, daemon=True).start()
+    return StreamingResponse(follow(job), media_type="text/event-stream")
 
-    async def stream():
-        while True:
-            event, data = await queue.get()
+
+def run_job(slug, name, docs_url, job):
+    """Generate one guide in a background thread, recording events for anyone watching."""
+    def add(event, data):
+        job["events"].append((event, data))
+
+    try:
+        result = generate_guide(name, docs_url or None, emit=lambda stage, message: add("progress", {"stage": stage, "message": message}))
+        path = save_guide(result)
+        add("done", {"slug": path.stem, "cached": False})
+    except Exception as error:
+        add("failed", {"message": friendly(error)})
+    finally:
+        job["finished"] = True
+        with lock:
+            jobs.pop(slug, None)
+
+
+async def follow(job):
+    """Stream a job's events from the start. A second visitor asking for the same guide
+    joins the running job and sees the same progress."""
+    sent = 0
+    while True:
+        while sent < len(job["events"]):
+            event, data = job["events"][sent]
+            sent += 1
             yield sse(event, data)
             if event in ("done", "failed"):
                 return
-
-    return StreamingResponse(stream(), media_type="text/event-stream")
+        if job["finished"]:
+            return
+        await asyncio.sleep(0.5)
 
 
 def sse(event: str, data: dict) -> str:
@@ -145,7 +156,7 @@ def sse(event: str, data: dict) -> str:
 
 def friendly(error: Exception) -> str:
     text = str(error)
-    if "429" in text or "RESOURCE_EXHAUSTED" in text:
+    if any(code in text for code in ("429", "503", "RESOURCE_EXHAUSTED", "UNAVAILABLE")):
         return "The model is rate limited right now. Try again in a minute."
     if "Could not read any documentation" in text or "quality checks" in text:
         return text
@@ -157,7 +168,7 @@ async def http_error(request, error):
     return JSONResponse({"error": error.detail}, status_code=error.status_code)
 
 
-@app.get("/")
+@app.api_route("/", methods=["GET", "HEAD"])
 def index():
     return FileResponse(ROOT / "web" / "index.html")
 

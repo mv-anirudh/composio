@@ -1,15 +1,34 @@
 import datetime as dt
 import json
+import threading
+import time
 from collections import Counter
 
 from google import genai
 from google.genai import types
 
 from . import prompts
-from .config import GUIDES_DIR, MODEL
+from .config import FALLBACK_MODEL, GUIDES_DIR, MODEL
 from .crawl import crawl
 from .store import slugify
 from .validate import audit_evidence, check_console, check_guide, domain_of, response_schema
+
+
+_used = threading.local()   # models that answered during this run
+
+
+def ask(client, contents, config):
+    """Call the main model. If it is overloaded or out of quota, retry once, then use the fallback."""
+    for model in dict.fromkeys([MODEL, MODEL, FALLBACK_MODEL]):
+        try:
+            response = client.models.generate_content(model=model, contents=contents, config=config)
+            _used.models = [*getattr(_used, "models", []), model]
+            return response
+        except Exception as error:
+            if not any(code in str(error) for code in ("503", "429", "500", "UNAVAILABLE", "RESOURCE_EXHAUSTED")):
+                raise
+            time.sleep(3)
+    raise RuntimeError("429: no model is available right now")
 
 
 def _progress(stage, message):
@@ -18,8 +37,7 @@ def _progress(stage, message):
 
 def find_doc_urls(client, provider):
     """Ask the model which official doc pages to read. The free tier has no search tool."""
-    response = client.models.generate_content(
-        model=MODEL,
+    response = ask(client,
         contents=prompts.FIND_DOCS_PROMPT.format(provider=provider),
         config=types.GenerateContentConfig(
             response_mime_type="application/json",
@@ -53,8 +71,7 @@ def research(client, provider, seed_urls, emit):
         raise RuntimeError("Could not read any documentation page. Try again with a docs URL.")
 
     page_text = "\n\n".join(f"=== PAGE: {p['url']}\n{p['text']}" for p in pages)
-    response = client.models.generate_content(
-        model=MODEL,
+    response = ask(client,
         contents=(f"Provider: {provider}\n\n{page_text}\n\n"
                   f"Answer these questions:\n{prompts.RESEARCH_QUESTIONS}"),
         config=types.GenerateContentConfig(
@@ -81,8 +98,7 @@ def write(client, provider, notes, sources, problems=None):
     # Slack has two tiers and a review program. GitHub has one tier, and a one-tier example
     # makes the model write one tier for everything.
     example = (GUIDES_DIR / "slack.json").read_text(encoding="utf-8")
-    response = client.models.generate_content(
-        model=MODEL,
+    response = ask(client,
         contents=prompt,
         config=types.GenerateContentConfig(
             system_instruction=prompts.WRITER_SYSTEM.format(
@@ -97,6 +113,7 @@ def write(client, provider, notes, sources, problems=None):
 
 def generate_guide(provider, docs_url=None, emit=_progress):
     client = genai.Client()  # reads GEMINI_API_KEY from the environment
+    _used.models = []
 
     guesses = find_doc_urls(client, provider)
     urls = list(dict.fromkeys(([docs_url] if docs_url else []) + guesses + home_pages(guesses)))
@@ -121,7 +138,7 @@ def generate_guide(provider, docs_url=None, emit=_progress):
     guide["last_verified"] = dt.date.today().isoformat()
     guide["app"].setdefault("slug", slugify(provider))
     guide["generation"] = {
-        "model": MODEL,
+        "model": ", ".join(dict.fromkeys(_used.models)) or MODEL,
         "sources_read": sources,
         "downgraded_claims": downgraded,
         "dropped": dropped,

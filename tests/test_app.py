@@ -114,20 +114,17 @@ def test_visitor_address_comes_from_the_proxy_header():
     assert client_ip(Request({"type": "http", "client": ("198.51.100.2", 1), "headers": []})) == "198.51.100.2"
 
 
-def test_same_guide_cannot_be_started_twice():
-    import pytest
-    from fastapi import HTTPException
-    from starlette.requests import Request
+def test_second_visitor_joins_a_running_guide():
     import asyncio
     from app import server
-    server.running.add("lockedapp")
-    request = Request({"type": "http", "client": ("203.0.113.5", 1), "headers": []})
-    try:
-        with pytest.raises(HTTPException) as caught:
-            asyncio.run(server.generate(request, name="lockedapp"))
-        assert caught.value.status_code == 409
-    finally:
-        server.running.discard("lockedapp")
+    job = {"events": [("progress", {"stage": "research", "message": "Read 10 pages"}),
+                      ("done", {"slug": "x", "cached": False})], "finished": True}
+
+    async def collect():
+        return [chunk async for chunk in server.follow(job)]
+
+    chunks = asyncio.run(collect())
+    assert "Read 10 pages" in chunks[0] and chunks[1].startswith("event: done")
 
 
 def test_visitor_limit_stops_after_three_guides():

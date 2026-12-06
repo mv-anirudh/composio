@@ -20,4 +20,6 @@ def load_env(path: Path = ROOT / ".env") -> None:
 
 load_env()
 
-MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite")
+MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.8-flash")
+# used when the main model is overloaded or out of quota
+FALLBACK_MODEL = os.environ.get("GEMINI_FALLBACK_MODEL", "gemini-3.5-flash-lite")
