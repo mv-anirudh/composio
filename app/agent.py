@@ -8,7 +8,7 @@ from google import genai
 from google.genai import types
 
 from . import prompts
-from .config import FALLBACK_MODEL, GUIDES_DIR, MODEL
+from .config import FALLBACK_MODELS, GUIDES_DIR, MODEL
 from .crawl import crawl
 from .store import slugify
 from .validate import audit_evidence, check_console, check_guide, domain_of, response_schema
@@ -17,18 +17,25 @@ from .validate import audit_evidence, check_console, check_guide, domain_of, res
 _used = threading.local()   # models that answered during this run
 
 
+BUSY = ("503", "429", "500", "UNAVAILABLE", "RESOURCE_EXHAUSTED")
+
+
 def ask(client, contents, config):
-    """Call the main model. If it is overloaded or out of quota, retry once, then use the fallback."""
-    for model in dict.fromkeys([MODEL, MODEL, FALLBACK_MODEL]):
-        try:
-            response = client.models.generate_content(model=model, contents=contents, config=config)
-            _used.models = [*getattr(_used, "models", []), model]
-            return response
-        except Exception as error:
-            if not any(code in str(error) for code in ("503", "429", "500", "UNAVAILABLE", "RESOURCE_EXHAUSTED")):
-                raise
-            time.sleep(3)
-    raise RuntimeError("429: no model is available right now")
+    """Call the main model. Free-tier models are often overloaded for a few seconds, so
+    each model gets two tries, then the next model in the fallback list is used."""
+    last = None
+    for model in dict.fromkeys([MODEL, *FALLBACK_MODELS]):
+        for wait in (4, 10):
+            try:
+                response = client.models.generate_content(model=model, contents=contents, config=config)
+                _used.models = [*getattr(_used, "models", []), model]
+                return response
+            except Exception as error:
+                if not any(code in str(error) for code in BUSY):
+                    raise
+                last = error
+                time.sleep(wait)
+    raise RuntimeError(f"Every model is busy or out of quota right now. Last error: {last}")
 
 
 def _progress(stage, message):

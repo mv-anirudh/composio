@@ -4,15 +4,17 @@ Before an agent can connect to a user's Slack or Gmail, the developer has to reg
 
 Every claim in a guide is labelled **tested**, **sourced** (with a link) or **unverified**.
 
+**Live:** https://composio-3sxv.onrender.com (the free host sleeps when idle, so the first load can take about a minute).
+
 ## Run it
 
 Python 3.12.
 
 ```
 python -m venv .venv
-.venv\Scripts\activate
+.venv\Scripts\activate         # macOS/Linux: source .venv/bin/activate
 pip install -r requirements.txt
-copy .env.example .env        # add your GEMINI_API_KEY
+copy .env.example .env         # macOS/Linux: cp .env.example .env. Then add your GEMINI_API_KEY
 python -m app "Zoom"          # writes guides/generated/zoom.json
 python -m app "Zoom" https://developers.zoom.us/docs/   # optional: give it a docs page to start from
 ```
@@ -23,7 +25,7 @@ Tests: `pip install pytest`, then `pytest`.
 
 ## What's in the repo
 
-- `guides/` holds the guide format (`guide.schema.json`) and five guides I checked by hand: GitHub, Google, Slack, Microsoft, HubSpot.
+- `guides/` holds the guide format (`guide.schema.json`) and five library guides. GitHub and Google I tested by hand. Slack, Microsoft and HubSpot are written from the official docs and say so. I drafted them with Claude and checked them against the sources.
 - `app/` is the generator for any other app, and `app/server.py` is the web server. The pages are plain HTML, CSS and JavaScript in `web/`.
 - `demo/oauth_demo.py` is a small OAuth client for GitHub and Google. I used it to test real provider behaviour.
 - `docs/findings.md` lists what those tests showed, including two things I had wrong.
@@ -41,6 +43,15 @@ This is a fixed workflow (read, write, check, audit), not a free-running agent. 
 ## Keeping guides current
 
 Provider rules change. `python -m app.verify` fetches the cited pages again and reports each claim as confirmed, link ok, changed or broken. A generated guide has a **Regenerate** button that re-runs the agent. In production I would run the check weekly and send changed guides to a person for review before they replace the old one.
+
+## Deploying
+
+The live site runs on Render's free tier.
+
+- Build command: `pip install -r requirements.txt`
+- Start command: `uvicorn app.server:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips="*"`
+- Environment variables: `GEMINI_API_KEY` (required). Optional: `ACCESS_CODE`, `PER_VISITOR_PER_HOUR`, `DAILY_LIMIT`.
+- The free disk is wiped on every deploy, so generated guides do not last. The five library guides are in the repo and always load.
 
 ## Limits on the live generator
 

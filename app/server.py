@@ -156,7 +156,7 @@ def sse(event: str, data: dict) -> str:
 
 def friendly(error: Exception) -> str:
     text = str(error)
-    if any(code in text for code in ("429", "503", "RESOURCE_EXHAUSTED", "UNAVAILABLE")):
+    if "Every model is busy" in text or any(code in text for code in ("429", "503", "RESOURCE_EXHAUSTED", "UNAVAILABLE")):
         return "The model is rate limited right now. Try again in a minute."
     if "Could not read any documentation" in text or "quality checks" in text:
         return text
